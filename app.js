@@ -109,8 +109,8 @@ const AI = 'https://garage-agent-ai.gnfcw9w5rk.workers.dev/ask';
 const past = []; let waiting = false;
 function showFound(items) {
   const box = $('found'); box.hidden = !items.length;
-  const serious = items.some(id => /^(1|2|5)\./.test(id));
-  box.replaceChildren(...(serious ? [el('p', 'notice warn', 'Brakes, steering, tyres and suspension keep you on the road. If the car feels wrong when you brake or steer, don’t drive it.')] : []), ...items.map(id => BY_ID.get(id)).filter(Boolean).map(i => {
+  const serious = items.some(id => /^(1|2|5)\.|^6\.1\.[13]$/.test(id));
+  box.replaceChildren(...(serious ? [el('p', 'notice warn', 'Don’t put this one off. If the car feels wrong when you brake or steer, or you smell fuel, don’t drive it.')] : []), ...items.map(id => BY_ID.get(id)).filter(Boolean).map(i => {
     const b = el('button', '', 'Add to my list'), on = () => state.faults.some(f => f.id === i.id);
     const done = () => { b.textContent = 'On your list'; b.disabled = true; }; if (on()) done();
     b.setAttribute('aria-label', `Add ${i.name} to my list`);

@@ -111,7 +111,8 @@ export default {
       if (!gate.ok) return reply({ error: gate.why }, 429);
       const model = env.TEST === 'true' && TRY.has(raw.model) ? raw.model : env.MODEL;
       const out = await think(env, buildMessages(ask), model), got = parse(out);
-      if (!got || (!got.items.length && !got.say)) return reply({ error: 'unclear', ...(env.TEST === 'true' ? { raw: JSON.stringify(out).slice(0, 600) } : {}) }, 502);
+      if (got && !got.items.length && !got.say) return reply({ from: 'rules', items: [], say: 'That’s one for a garage to answer in person. I can explain NCT faults and help you ask for a price.', ask: '' });
+      if (!got) return reply({ error: 'unclear', ...(env.TEST === 'true' ? { raw: JSON.stringify(out).slice(0, 600) } : {}) }, 502);
       return reply({ from: 'ai', ...got, ...(env.TEST === 'true' ? { usage: out?.usage, raw: got.say ? undefined : JSON.stringify(out).slice(0, 500) } : {}) });
     } catch (e) { return reply({ error: 'resting', ...(env.TEST === 'true' ? { detail: String(e).slice(0, 200) } : {}) }, 503); }
   }
