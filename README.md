@@ -8,7 +8,8 @@
 
 ## Files
 - `index.html`, `style.css`, `app.js`: the page
-- `helper.js`: the mechanic's answers, from the list and the NCT rules (no AI service)
+- `helper.js`: the fixed answers behind the question buttons
+- `ai/`: the AI service (Cloudflare Workers AI) and the safety rules around it. `ai/rules.js` runs on the page and the service
 - `core.js`: reads the report text, works out dates, writes the message
 - `data/items.js`: the 116 NCT items in our own words, numbered as in S.I. No. 4 of 2023
 - `data/codes-*.json`: fault codes, built from OBDex (CC0) with `tools/build-codes.py`

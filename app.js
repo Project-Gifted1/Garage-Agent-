@@ -1,4 +1,5 @@
 import { BY_ID, RESULTS, readSheet, readCodes, search, deadlines, nice, sortFaults, garageMessage } from './core.js';
+import { fixedAnswer, redact } from './ai/rules.js';
 import { QUESTIONS, groupsOf, greet, answer, calendar } from './helper.js';
 const $ = id => document.getElementById(id);
 // Text only ever goes in as text, so nothing typed or read from a photo can run as code.
@@ -55,28 +56,94 @@ function faultCard(f) {
 }
 function number(value, label) { return el('div', 'num', el('b', '', String(value)), el('span', '', label)); }
 
+// His voice: the one built into this phone or laptop. Only voices that run on the device are used.
+const synth = window.speechSynthesis;
+let reading_aloud = false, voice = null;
+function pickVoice() {
+  const all = synth ? synth.getVoices().filter(v => v.localService && /^en/i.test(v.lang)) : [];
+  const like = v => (/^en[-_]IE/i.test(v.lang) ? 4 : /^en[-_]GB/i.test(v.lang) ? 3 : 1) + (/male|daniel|arthur|rishi|george|ryan/i.test(v.name) && !/female/i.test(v.name) ? .5 : 0);
+  voice = all.sort((a, b) => like(b) - like(a))[0] || null;
+  $('voice').hidden = !voice;
+}
+if (synth) { pickVoice(); synth.addEventListener?.('voiceschanged', pickVoice); }
+function aloud(text) {
+  if (!reading_aloud || !voice) return false;
+  synth.cancel();
+  const u = new SpeechSynthesisUtterance(text.replace(/\bNCTS?\b/g, m => m.split('').join(' ')).replace(/€(\d+)/g, '$1 euro'));
+  u.voice = voice; u.lang = voice.lang; u.rate = 1;
+  u.onstart = () => mood('talking'); u.onend = u.onerror = () => { if (!synth.speaking) mood('', 1); };
+  synth.speak(u); return true;
+}
+$('voice').onclick = () => {
+  reading_aloud = !reading_aloud; $('voice').setAttribute('aria-pressed', String(reading_aloud)); $('voice').textContent = reading_aloud ? 'Stop reading aloud' : 'Read answers aloud';
+  if (reading_aloud) aloud($('says').textContent); else { synth.cancel(); mood('', 1); }
+};
+addEventListener('pagehide', () => synth?.cancel());
+
 // The mechanic
-let asked = '', about = '', calm;
+let asked = '', about = '', calm, chatting = false;
 function mood(name, ms = 0) {
   clearTimeout(calm); $('mech').setAttribute('class', `mech ${name}`);
   if (ms) calm = setTimeout(() => mood(state.faults.some(f => f.result === 'dangerous') ? 'worried' : ''), ms);
 }
 function speak(text, how) {
   if ($('says').textContent === text) return;
-  $('says').textContent = text; mood(how || 'talking', Math.min(3500, 900 + text.length * 22));
+  $('says').textContent = text;
+  if (!aloud(text)) mood(how || 'talking', Math.min(3500, 900 + text.length * 22));
 }
+const signature = () => JSON.stringify([state.faults.map(f => [f.id, f.result]), state.codes]);
 function helper(due) {
   const any = state.faults.length + state.codes.length > 0, view = { ...state, due };
   // A changed list gets a fresh answer, so an old one can't hide a dangerous fault
-  const now = JSON.stringify([state.faults.map(f => [f.id, f.result]), state.codes]);
-  if (now !== about) { asked = ''; about = now; }
-  speak(asked ? answer(asked, view) : greet(view));
+  const now = signature();
+  if (now !== about) { asked = ''; about = now; chatting = false; $('found').hidden = true; }
+  if (!chatting) speak(asked ? answer(asked, view) : greet(view));
   $('asks').replaceChildren(...(any ? Object.entries(QUESTIONS) : []).map(([k, q]) => {
     const b = el('button', '', q); b.setAttribute('aria-pressed', String(asked === k)); b.dataset.ask = k;
-    b.onclick = () => { asked = k; helper(due); document.querySelector(`[data-ask="${k}"]`)?.focus({ preventScroll: true }); $('helper').scrollIntoView({ block: 'nearest', behavior: 'smooth' }); };
+    b.onclick = () => { asked = k; chatting = false; $('found').hidden = true; helper(due); document.querySelector(`[data-ask="${k}"]`)?.focus({ preventScroll: true }); $('helper').scrollIntoView({ block: 'nearest', behavior: 'smooth' }); };
     return b;
   }));
 }
+// Questions typed in the driver's own words
+const AI = 'https://garage-agent-ai.gnfcw9w5rk.workers.dev/ask';
+const past = []; let waiting = false;
+function showFound(items) {
+  const box = $('found'); box.hidden = !items.length;
+  const serious = items.some(id => /^(1|2|5)\./.test(id));
+  box.replaceChildren(...(serious ? [el('p', 'notice warn', 'Brakes, steering, tyres and suspension keep you on the road. If the car feels wrong when you brake or steer, don’t drive it.')] : []), ...items.map(id => BY_ID.get(id)).filter(Boolean).map(i => {
+    const b = el('button', '', 'Add to my list'), on = () => state.faults.some(f => f.id === i.id);
+    const done = () => { b.textContent = 'On your list'; b.disabled = true; }; if (on()) done();
+    b.setAttribute('aria-label', `Add ${i.name} to my list`);
+    b.onclick = () => { dropExample(); if (!on()) state.faults.push({ id: i.id, result: '' }); about = signature(); draw(); done(); };
+    return el('div', 'hit', el('h3', '', i.name), el('p', '', i.means), el('p', '', el('strong', '', 'What to do: '), i.todo), b);
+  }));
+}
+$('chat').onsubmit = async e => {
+  e.preventDefault();
+  const question = redact($('q').value.trim());
+  if (question.length < 2 || waiting) return;
+  asked = ''; chatting = true; document.querySelectorAll('[data-ask]').forEach(b => b.setAttribute('aria-pressed', 'false'));
+  const reply = (text, items = []) => { speak(text); showFound(items); past.push({ who: 'driver', text: question }, { who: 'mechanic', text }); past.splice(0, past.length - 4); $('q').value = ''; $('helper').scrollIntoView({ block: 'start', behavior: 'smooth' }); };
+  const code = readCodes(question)[0];
+  const fixed = fixedAnswer(question, state.faults);
+  if (fixed) return reply(fixed);
+  if (code && question.length < 9) { dropExample(); add([], [code]); return reply(`I’ve looked up ${code}. It’s on your list below.`); }
+  waiting = true; $('send').disabled = true; $('says').textContent = 'Let me think…'; mood('reading'); $('found').hidden = true;
+  const stop = new AbortController(), timer = setTimeout(() => stop.abort(), 20000);
+  try {
+    const mine = state.example ? [] : state.faults.map(({ id, result }) => ({ id, result }));
+    const r = await fetch(AI, { method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'omit', signal: stop.signal, body: JSON.stringify({ question, faults: mine, codes: state.example ? [] : state.codes, history: past }) });
+    const got = await r.json();
+    if (!r.ok) throw new Error(got.error);
+    const say = got.say || (got.items.length ? 'Here’s the closest match from the NCT list.' : 'I’m not sure about that one. Tell me what you see, hear or feel.');
+    reply(got.ask ? `${say} ${got.ask}` : say, got.items);
+  } catch (err) {
+    // The AI is off, busy or out of reach, so use the word search instead
+    const near = search(question).slice(0, 3).map(i => i.id);
+    reply(near.length ? 'I can’t answer in my own words right now, but this is the closest match.' : err.message === 'slow_down' ? 'Give me a minute, that’s a lot of questions. The buttons below still work.' : 'I can’t answer that right now. Try one word, like “brakes”, or use the buttons below.', near);
+  } finally { clearTimeout(timer); waiting = false; $('send').disabled = false; }
+};
+
 // The car drawing: one numbered marker for each area with a fault
 function carMap() {
   const go = p => () => { const t = p.faults.length ? $('fault-' + p.faults[0].id) : $('codes'); t.scrollIntoView({ block: 'start', behavior: 'smooth' }); t.focus({ preventScroll: true }); };
@@ -193,5 +260,5 @@ $('copy').onclick = async () => {
 };
 if (!navigator.share) { $('share').hidden = true; $('copy').parentElement.className = 'stack'; }
 $('share').onclick = () => navigator.share({ text: $('out').value }).catch(() => {});
-$('clear').onclick = () => { state.faults = []; state.codes = []; state.example = false; $('date').value = ''; $('car').value = ''; $('copied').textContent = ''; draw(); scrollTo(0, 0); $('find').focus({ preventScroll: true }); };
+$('clear').onclick = () => { past.length = 0; chatting = false; $('found').hidden = true; synth?.cancel(); state.faults = []; state.codes = []; state.example = false; $('date').value = ''; $('car').value = ''; $('copied').textContent = ''; draw(); scrollTo(0, 0); $('find').focus({ preventScroll: true }); };
 helper(null); mood('hello', 2600);

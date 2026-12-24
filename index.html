@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; connect-src 'self'; img-src 'self' blob:; style-src 'self'; font-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; connect-src 'self' https://garage-agent-ai.gnfcw9w5rk.workers.dev; img-src 'self' blob:; style-src 'self'; font-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <title>Failed your NCT? | Garage Agent</title>
 <meta name="description" content="See what each NCT fault means, which ones you could fix yourself, and get a message ready to send to garages. Free, no sign-up.">
@@ -48,6 +48,13 @@
  </g>
 </g></svg>
 <div class="talk"><p id="says" role="status"></p></div>
+<div id="found" class="found" hidden></div>
+<form id="chat" class="chat">
+  <label class="lab" for="q">Ask me about your car</label>
+  <div class="row"><input type="text" id="q" placeholder="It grinds when I brake" maxlength="300" autocomplete="off" enterkeyhint="send"><button class="main" id="send">Ask</button></div>
+  <button type="button" id="voice" aria-pressed="false" hidden>Read answers aloud</button>
+  <p class="small soft">I’m an AI and I can be wrong. Your question and fault list are sent to our AI service on Cloudflare. Leave out names and personal details.</p>
+</form>
 <div id="asks" class="asks"></div>
 </section>
 
@@ -115,7 +122,7 @@
 <details><summary>Before you agree to any work</summary>
 <ul><li>Get the price in writing, with VAT.</li><li>Ask to see the fault on the car.</li><li>Ask which jobs are needed to pass and which can wait.</li><li>For a warning light, ask for the fault code before any part is replaced.</li></ul></details>
 <details><summary>What this can’t do</summary>
-<p>The mechanic answers from your list and the NCT rules. It isn’t a live AI chat, so nothing you type is sent anywhere.</p>
+<p>The mechanic is an AI for the questions you type. He picks the closest NCT items, and the explanations come from our own guide. The question buttons, and anything about danger or driving the car, use fixed answers instead. We don’t save your questions.</p>
 <p>It explains your report. It can’t see your car, so it can’t tell you the cause for certain, and a garage may find more once the car is on the ramp. It doesn’t show repair prices, because we don’t have reliable Irish ones yet.</p></details>
 </main>
 <footer>
