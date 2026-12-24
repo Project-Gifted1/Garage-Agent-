@@ -20,7 +20,38 @@
 <h1><span>Failed your NCT?</span></h1>
 <p>See what each fault means, which ones you could fix yourself, and get a message ready to send to garages.</p>
 
-<section aria-label="Add your faults">
+<section aria-label="Your mechanic" id="helper" class="helper">
+<svg id="mech" class="mech" viewBox="0 0 200 230" aria-hidden="true">
+<ellipse cx="100" cy="222" rx="66" ry="7" fill="#c3c9ce"/>
+<g class="m-body">
+ <path d="M52 220v-62q0-30 30-32h36q30 2 30 32v62z" fill="#1746a2"/>
+ <path d="M78 126h44l-4 30H82z" fill="#fff"/>
+ <path d="M70 126l8-2 6 40h32l6-40 8 2v50H70z" fill="#ffd21f"/>
+ <rect x="84" y="176" width="32" height="20" rx="3" fill="#123a86"/><path d="M92 176v-9M100 176v-12" stroke="#c9d0d5" stroke-width="4" stroke-linecap="round"/>
+ <path d="M54 152q-20 14-14 42" fill="none" stroke="#1746a2" stroke-width="20" stroke-linecap="round"/><circle cx="41" cy="200" r="11" fill="#c98a5e"/>
+ <g class="m-arm">
+  <path d="M146 152q22-8 24-34" fill="none" stroke="#1746a2" stroke-width="20" stroke-linecap="round"/>
+  <g class="m-tool"><path d="M171 112V58" stroke="#79838b" stroke-width="10" stroke-linecap="round"/><path d="M158 34q-6 24 13 30 19-6 13-30l-6 0v14h-14V34z" fill="#79838b"/></g>
+  <circle cx="171" cy="108" r="12" fill="#c98a5e"/>
+ </g>
+ <g class="m-head">
+  <rect x="88" y="104" width="24" height="24" rx="8" fill="#b57a50"/>
+  <circle cx="61" cy="82" r="8" fill="#c98a5e"/><circle cx="139" cy="82" r="8" fill="#c98a5e"/>
+  <rect x="62" y="44" width="76" height="72" rx="32" fill="#c98a5e"/>
+  <path d="M66 88q4 28 34 28t34-28q-10 10-18 5-8-5-16-5t-16 5q-8 5-18-5z" fill="#3a2a20"/>
+  <path class="m-smile" d="M90 100q10 7 20 0" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round"/>
+  <path class="m-talk" d="M91 99h18q-2 10-9 10t-9-10z" fill="#fff"/>
+  <g class="m-eyes" fill="#14171a"><circle cx="85" cy="76" r="4.5"/><circle cx="115" cy="76" r="4.5"/></g>
+  <path class="m-brows" d="M78 65q7-5 13-1M109 64q6-4 13 1" fill="none" stroke="#3a2a20" stroke-width="4" stroke-linecap="round"/>
+  <path d="M60 58q0-34 40-34t40 34z" fill="#14171a"/><path d="M58 56h84q4 0 4 4t-4 4H58q-4 0-4-4t4-4z" fill="#ffd21f"/>
+  <rect x="86" y="34" width="28" height="15" rx="3" fill="#fff"/><path d="M86 34h7v15h-7z" fill="#1746a2"/><path d="M98 41.500h11" stroke="#14171a" stroke-width="3"/>
+ </g>
+</g></svg>
+<div class="talk"><p id="says" role="status"></p></div>
+<div id="asks" class="asks"></div>
+</section>
+
+<section id="add" aria-label="Add your faults">
   <div class="stack row">
     <div><input type="file" id="photo" accept="image/*"><label for="photo" class="btn main wide">Photo of your NCT report</label></div>
     <button id="example">See an example</button>
@@ -39,7 +70,18 @@
   <h2 id="resTitle" tabindex="-1">Your faults</h2>
   <div id="danger" class="notice bad" role="alert" hidden><p><strong>Marked dangerous: don’t drive the car.</strong></p><p>It’s an offence to use it on the road until that fault is fixed. Ask a garage to collect it or come to you.</p></div>
   <div class="nums" id="nums"></div>
-  <p class="small soft about">Check this list against your report. Photos can be misread.</p>
+  <div class="car" id="car-map"><svg viewBox="0 0 640 270" aria-hidden="true">
+<path d="M10 246h620" stroke="#c3c9ce" stroke-width="4"/>
+<path d="M34 196q-10-2-10-16v-38q0-16 18-20l92-14q50-58 104-60h108q44 2 104 62l122 18q38 8 40 34v20q0 14-14 14z" fill="#f4f6f7" stroke="#14171a" stroke-width="5" stroke-linejoin="round"/>
+<path d="M164 106q36-38 78-40h52v40zM310 66h34q34 2 74 40H310z" fill="#cfdbe6" stroke="#14171a" stroke-width="4" stroke-linejoin="round"/>
+<path d="M302 66v128M164 112q-6 40 14 80M428 112q8 40-14 80" fill="none" stroke="#9aa4ab" stroke-width="3"/>
+<path d="M262 128h22M392 128h22" stroke="#14171a" stroke-width="5" stroke-linecap="round"/>
+<path d="M590 132l-34-7q-2 18 14 20h28q0-10-8-13z" fill="#ffd21f" stroke="#14171a" stroke-width="4"/><path d="M27 132h20v24H25z" fill="#bf1f26" stroke="#14171a" stroke-width="4"/>
+<path d="M20 206h44" stroke="#79838b" stroke-width="10" stroke-linecap="round"/>
+<g stroke="#14171a"><circle cx="142" cy="196" r="46" fill="#14171a"/><circle cx="142" cy="196" r="25" fill="#c9d0d5"/><circle cx="492" cy="196" r="46" fill="#14171a"/><circle cx="492" cy="196" r="25" fill="#c9d0d5"/></g>
+<circle cx="142" cy="196" r="7" fill="#14171a"/><circle cx="492" cy="196" r="7" fill="#14171a"/></svg><div id="pins"></div></div>
+  <ol id="places" class="places"></ol>
+  <p class="small soft about">The markers show the type of fault, not the exact spot. Check this list against your report, because photos can be misread.</p>
   <div class="cols"><div>
   <div id="faults"></div>
   <div id="codes"></div>
@@ -48,6 +90,7 @@
   <h2>Your retest</h2>
   <div class="field"><label class="lab" for="date">Date of your test</label><input type="date" id="date"></div>
   <div id="due" class="notice"></div>
+  <button id="cal" hidden>Add the dates to my calendar</button>
 
   <h2>Message for garages</h2>
   <p>Send the same message to two or three garages, so you can compare prices for the same work.</p>
@@ -72,6 +115,7 @@
 <details><summary>Before you agree to any work</summary>
 <ul><li>Get the price in writing, with VAT.</li><li>Ask to see the fault on the car.</li><li>Ask which jobs are needed to pass and which can wait.</li><li>For a warning light, ask for the fault code before any part is replaced.</li></ul></details>
 <details><summary>What this can’t do</summary>
+<p>The mechanic answers from your list and the NCT rules. It isn’t a live AI chat, so nothing you type is sent anywhere.</p>
 <p>It explains your report. It can’t see your car, so it can’t tell you the cause for certain, and a garage may find more once the car is on the ramp. It doesn’t show repair prices, because we don’t have reliable Irish ones yet.</p></details>
 </main>
 <footer>

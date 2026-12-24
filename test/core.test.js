@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readSheet, readCodes, search, deadlines, garageMessage, ITEMS } from '../core.js';
+import { QUESTIONS, groupsOf, greet, answer, calendar } from '../helper.js';
 import worker from '../worker.js';
 const ids = t => readSheet(t).faults.map(f => f.id);
 
@@ -32,6 +33,18 @@ test('garage message', () => {
 test('jobs you do yourself stay out of the message', () => {
   const m = garageMessage({ faults: [{ id: '4.7.1', result: 'minor', mine: true }, { id: '5.2.3', result: 'major' }] });
   assert.doesNotMatch(m, /plate light/); assert.match(m, /Tyres/); assert.equal(garageMessage({ faults: [{ id: '4.7.1', mine: true }] }), '');
+});
+test('the mechanic answers every question from the list', () => {
+  const v = { faults: [{ id: '5.2.3', result: 'dangerous' }, { id: '4.7.1', result: 'minor' }], codes: ['P0420'], due: deadlines('2026-12-20', '2026-12-24') };
+  for (const q of Object.keys(QUESTIONS)) { const a = answer(q, v); assert.ok(a.length > 20 && !/undefined|null/.test(a), q); }
+  assert.match(answer('drive', v), /^No\./); assert.match(answer('first', v), /tyres/); assert.match(answer('self', v), /number plate light/); assert.match(greet(v), /Leave the car/);
+});
+test('the mechanic never says a car is fine to drive', () => {
+  for (const i of ITEMS) { const a = answer('drive', { faults: [{ id: i.id, result: 'minor' }] }); assert.match(a, /can’t tell you it’s fine/); assert.doesNotMatch(a, /\bsafe\b/); }
+});
+test('car areas and calendar', () => {
+  assert.deepEqual(groupsOf([{ id: '5.2.3', result: 'major' }, { id: '5.3.1', result: 'major' }], ['P0420']).map(p => [p.g, p.faults.length]), [[5, 2], [8, 0]]);
+  const c = calendar(deadlines('2026-12-20', '2026-12-24')); assert.match(c, /DTSTART;VALUE=DATE:20270110/); assert.match(c, /DTSTART;VALUE=DATE:20270119/);
 });
 const env = { SMARTCAR_ENABLED: 'true', SMARTCAR_CLIENT_ID: 'id', SMARTCAR_CLIENT_SECRET: 'sec', SMARTCAR_REDIRECT_URI: 'https://x.test/oauth/callback' };
 const ask = (p, h = {}, e = env) => worker.fetch(new Request('https://x.test' + p, { headers: h }), e);
