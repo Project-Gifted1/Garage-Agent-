@@ -2,7 +2,7 @@ name: Deploy the AI
 on:
   push:
     branches: [main]
-    paths: ['ai/**', 'data/items.js']
+    paths: ['ai/**', 'data/items.js', 'data/inside.js']
   workflow_dispatch:
 permissions:
   contents: read

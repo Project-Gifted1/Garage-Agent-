@@ -1,5 +1,7 @@
 import { BY_ID, RESULTS, readSheet, readCodes, search, deadlines, nice, sortFaults, garageMessage } from './core.js';
-import { fixedAnswer, redact } from './ai/rules.js';
+import { fixedAnswer, redact, aboutAnswer, VERIFY } from './ai/rules.js';
+import { INSIDE_BY_ID, searchInside, webSearch } from './data/inside.js';
+import { placesOf, placeOfWords, lineFor } from './places.js';
 import { QUESTIONS, groupsOf, greet, answer, calendar } from './helper.js';
 const $ = id => document.getElementById(id);
 // Text only ever goes in as text, so nothing typed or read from a photo can run as code.
@@ -111,32 +113,40 @@ function helper(due) {
   const any = state.faults.length + state.codes.length > 0, view = { ...state, due };
   // A changed list gets a fresh answer, so an old one can't hide a dangerous fault
   const now = signature();
-  if (now !== about) { light(); asked = ''; about = now; chatting = false; $('found').hidden = true; }
+  if (now !== about) { goTo(); asked = ''; about = now; chatting = false; $('found').hidden = true; }
   if (!chatting) speak(asked ? answer(asked, view) : greet(view));
   $('asks').replaceChildren(...(any ? Object.entries(QUESTIONS) : []).map(([k, q]) => {
     const b = el('button', '', q); b.setAttribute('aria-pressed', String(asked === k)); b.dataset.ask = k;
-    b.onclick = () => { asked = k; chatting = false; $('found').hidden = true; helper(due); document.querySelector(`[data-ask="${k}"]`)?.focus({ preventScroll: true }); $('helper').scrollIntoView({ block: 'nearest', behavior: 'smooth' }); };
+    b.onclick = () => { asked = k; chatting = false; goTo(); $('found').hidden = true; helper(due); document.querySelector(`[data-ask="${k}"]`)?.focus({ preventScroll: true }); $('helper').scrollIntoView({ block: 'nearest', behavior: 'smooth' }); };
     return b;
   }));
 }
 // He looks the car over while he thinks, then the area he's talking about lights up.
 // It's a drawing: he can't see the real car, and the page says so.
-let dim;
-function light(groups = [], searching = false) {
+let dim, trips = 0;
+function goTo(place, searching = false) {
   clearTimeout(dim);
-  $('shop').setAttribute('class', ['workshop', searching ? 'searching' : '', ...new Set(groups.map(g => `on${g}`))].filter(Boolean).join(' '));
-  if (groups.length) dim = setTimeout(() => light(), 12000);
+  const { view, spots } = place || { view: 'front', spots: [] };
+  $('scene').setAttribute('class', ['scene', `at-${view}`, searching ? 'searching' : '', ...(searching ? [] : spots.map(s => `on-${s}`))].filter(Boolean).join(' '));
+  if (spots.length && !searching) dim = setTimeout(() => $('scene').setAttribute('class', `scene at-${view}`), 14000);
 }
-const AREAS = [[/brak|pedal/, 1], [/steer/, 2], [/tyre|wheel|sidewall/, 5], [/door/, 6], [/airbag/, 7], [/petrol|diesel|fuel|engine|throttle|accelerator|rev|steam|smoke|smell|overheat|coolant|radiator|battery|cut|stall|exhaust/, 8]];
-const areaOf = q => (AREAS.find(([r]) => r.test(q.toLowerCase())) || []).slice(1);
 
 // Questions typed in the driver's own words
 const AI = 'https://garage-agent-ai.gnfcw9w5rk.workers.dev/ask';
 const past = []; let waiting = false;
+function insideCard(t) {
+  const look = el('a', 'btn', 'Look it up online'); look.href = webSearch(t); look.target = '_blank'; look.rel = 'noopener noreferrer';
+  look.setAttribute('aria-label', `Look up ${t.name.toLowerCase()} online, opens DuckDuckGo in a new tab`);
+  const line = (label, text) => el('p', '', el('strong', '', `${label}: `), text);
+  return el('div', 'hit', el('h3', '', t.name), line('What it could be', t.could), line('Check first', t.check), line('Who to ask', t.who), look,
+    el('p', 'small guide', 'This is a guide, not a diagnosis. Get a professional mechanic to inspect the car before you pay for parts.'));
+}
 function showFound(items) {
   const box = $('found'); box.hidden = !items.length;
   const serious = items.some(id => /^(1|2|5)\.|^6\.1\.[13]$/.test(id));
-  box.replaceChildren(...(serious ? [el('p', 'notice warn', 'Don’t put this one off. If the car feels wrong when you brake or steer, or you smell fuel, don’t drive it.')] : []), ...items.map(id => BY_ID.get(id)).filter(Boolean).map(i => {
+  box.replaceChildren(...(serious ? [el('p', 'notice warn', 'Don’t put this one off. If the car feels wrong when you brake or steer, or you smell fuel, don’t drive it.')] : []), ...items.map(id => {
+    const t = INSIDE_BY_ID.get(id); if (t) return insideCard(t);
+    const i = BY_ID.get(id); if (!i) return '';
     const b = el('button', '', 'Add to my list'), on = () => state.faults.some(f => f.id === i.id);
     const done = () => { b.textContent = 'On your list'; b.disabled = true; }; if (on()) done();
     b.setAttribute('aria-label', `Add ${i.name} to my list`);
@@ -149,12 +159,14 @@ $('chat').onsubmit = async e => {
   const question = redact($('q').value.trim());
   if (question.length < 2 || waiting) return;
   asked = ''; chatting = true; document.querySelectorAll('[data-ask]').forEach(b => b.setAttribute('aria-pressed', 'false'));
-  const reply = (text, items = [], where = items.map(id => +id[0])) => { light(where); speak(text); showFound(items); past.push({ who: 'driver', text: question }, { who: 'mechanic', text }); past.splice(0, past.length - 4); $('q').value = ''; $('helper').scrollIntoView({ block: 'start', behavior: 'smooth' }); };
+  const reply = (text, items = [], where = placesOf(items)) => { goTo(where); speak(text); showFound(items); past.push({ who: 'driver', text: question }, { who: 'mechanic', text }); past.splice(0, past.length - 4); $('q').value = ''; $('helper').scrollIntoView({ block: 'start', behavior: 'smooth' }); };
   const code = readCodes(question)[0];
   const fixed = fixedAnswer(question, state.faults);
-  if (fixed) return reply(fixed, [], areaOf(question)); // danger comes first, with no show
+  if (fixed) return reply(fixed, [], placeOfWords(question)); // danger comes first, with no show
+  const about_him = aboutAnswer(question);
+  if (about_him) return reply(about_him, [], null);
   if (code && question.length < 9) { dropExample(); add([], [code]); return reply(`I’ve looked up ${code}. It’s on your list below.`); }
-  waiting = true; $('send').disabled = true; $('says').textContent = 'Let me think…'; mood('checking'); light([], true);
+  waiting = true; $('send').disabled = true; const guess = placeOfWords(question, searchInside(question)); $('says').textContent = lineFor(guess.view, trips++); mood('checking'); goTo(guess, true);
   const began = Date.now(); $('found').hidden = true;
   const stop = new AbortController(), timer = setTimeout(() => stop.abort(), 20000);
   try {
@@ -162,13 +174,14 @@ $('chat').onsubmit = async e => {
     const r = await fetch(AI, { method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'omit', signal: stop.signal, body: JSON.stringify({ question, faults: mine, codes: state.example ? [] : state.codes, history: past }) });
     const got = await r.json();
     if (!r.ok) throw new Error(got.error);
-    await new Promise(go => setTimeout(go, Math.max(0, 1300 - (Date.now() - began))));
+    await new Promise(go => setTimeout(go, Math.max(0, 1800 - (Date.now() - began))));
     const say = got.say || (got.items.length ? 'Here’s the closest match from the NCT list.' : 'I’m not sure about that one. Tell me what you see, hear or feel.');
-    reply(got.ask ? `${say} ${got.ask}` : say, got.items);
+    const end = got.from === 'ai' && (got.items.length || !/\b(garage|mechanic|only know)/i.test(say)) ? VERIFY : '';
+    reply([say, got.ask, end].filter(Boolean).join(' '), got.items, got.items.length ? placesOf(got.items) : guess);
   } catch (err) {
     // The AI is off, busy or out of reach, so use the word search instead
-    const near = search(question).slice(0, 3).map(i => i.id);
-    reply(near.length ? 'I can’t answer in my own words right now, but this is the closest match.' : err.message === 'slow_down' ? 'Give me a minute, that’s a lot of questions. The buttons below still work.' : 'I can’t answer that right now. Try one word, like “brakes”, or use the buttons below.', near);
+    const inside = searchInside(question), near = inside.length ? inside : search(question).slice(0, 3).map(i => i.id);
+    reply(near.length ? 'I can’t answer in my own words right now, but this is the closest match. ' + VERIFY : err.message === 'slow_down' ? 'Give me a minute, that’s a lot of questions. The buttons below still work.' : 'I can’t answer that right now. Try one word, like “brakes”, or use the buttons below.', near);
   } finally { clearTimeout(timer); waiting = false; $('send').disabled = false; }
 };
 

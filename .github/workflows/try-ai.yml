@@ -2,8 +2,8 @@ name: Try the AI (test copy)
 # Puts the test copy up, asks it questions, then takes it down again. The live app isn't touched.
 on:
   push:
-    branches: [claude/ai-mechanic]
-    paths: ['ai/**', 'data/items.js', 'tools/try-ai.mjs', '.github/workflows/try-ai.yml']
+    branches: [claude/ai-mechanic, claude/inside-the-car]
+    paths: ['ai/**', 'data/items.js', 'data/inside.js', 'tools/try-ai.mjs', '.github/workflows/try-ai.yml']
 permissions:
   contents: read
 concurrency: { group: try-ai, cancel-in-progress: false }
