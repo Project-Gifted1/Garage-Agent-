@@ -3,7 +3,7 @@ name: Try the AI (test copy)
 on:
   push:
     branches: [claude/ai-mechanic]
-    paths: ['ai/**', 'data/items.js', 'tools/try-ai.mjs', '.github/workflows/try-ai.yml']
+    paths: ['ai/**', 'data/items.js', 'data/inside.js', 'tools/try-ai.mjs', '.github/workflows/try-ai.yml']
 permissions:
   contents: read
 concurrency: { group: try-ai, cancel-in-progress: false }

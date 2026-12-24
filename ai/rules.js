@@ -14,6 +14,8 @@ const DANGERS = [
   [t => has(t, /(cuts?|cutting|cut) out.{0,30}(driv|traffic|road|motorway|moving|junction|light)/, /(driv|traffic|road|motorway|moving)\w*.{0,30}(cuts?|cutting) out/, /(dies|died|stall\w*).{0,20}(while|when).{0,8}driv/), `If the engine cuts out on the road, the steering and brakes can go heavy. ${STOP}`],
   [t => has(t, /overheat\w*/, /(coolant|radiator).{0,20}(boil\w*|steam\w*|pouring)/, /(boil\w*|steam\w*).{0,25}(coolant|radiator|bonnet|engine)/, /(bonnet|engine).{0,20}steam/, /temp\w*.{0,20}(red|maxed)/), 'Stop when you can and switch the engine off. Don’t open the coolant cap while it’s hot, because it can scald you. Ring a garage or breakdown service before you drive it again.'],
   [t => has(t, /battery.{0,20}(swell\w*|swollen|bulg\w*|leak\w*|smok\w*|rotten egg)/, /(swollen|bulging|leaking).{0,10}battery/), 'Don’t touch it, charge it or jump-start the car. A battery like that can burst and leak acid. Keep flames away and ring a garage or breakdown service.'],
+  [t => has(t, /\boil (pressure )?(warning )?(light|lamp|symbol)|\boil pressure/), 'If it’s red, stop as soon as you can and switch the engine off, because it may have lost oil pressure. Ring a garage or breakdown service. If it’s amber, check the level with the engine off and the car on flat ground.'],
+  [t => has(t, /orange (cable|wire|lead)/, /high.?voltage/) || has(t, /\b(hybrid|ev|electric car|traction) batter/) && has(t, /(open|remove|replace|fix|repair|take out|myself)/), 'Don’t touch it. The orange cables and main battery in a hybrid or electric car can kill. That’s only for a technician trained on them.'],
   [t => has(t, /\bdoor.{0,20}(won'?t|doesn'?t|not|can'?t).{0,8}(latch|close|shut|stay)/, /door.{0,20}(flies|flew|swings|opens).{0,10}open/), 'A door that won’t stay shut could open while you’re moving. Don’t carry anyone in the car until a garage has fixed it.'],
   [t => has(t, /airbag/) && has(t, /(remove|disconnect|take out|open|replace|bypass|resistor|myself)/), 'Leave airbags alone. They can go off and badly injure you. This one is always a job for a garage.'],
 ];
@@ -21,7 +23,8 @@ const DRIVE = /\b(can|could|should|may|is it|okay|ok|legal|allowed|alright|will 
 
 // Returns a fixed answer, or '' when the question can go to the AI
 export function fixedAnswer(question, faults = []) {
-  const t = question.toLowerCase().replace(/[’`]/g, "'").replace(/\s+/g, ' ');
+  const t = question.toLowerCase().replace(/[’`]/g, "'").replace(/\s+/g, ' ')
+    .replace(/heated steering wheel|steering wheel (buttons?|controls?|switch\w*|heat\w*)/g, 'radio buttons'); // a comfort fault, not a steering one
   for (const [test, text] of DANGERS) if (test(t)) return text;
   if (DRIVE.test(t)) return faults.some(f => f.result === 'dangerous')
     ? 'No. A fault on your list is marked dangerous, and it’s an offence to use the car on the road until that’s fixed.'
@@ -30,6 +33,25 @@ export function fixedAnswer(question, faults = []) {
     return 'I can’t help hide a fault or get around the test. I can explain what the fault is and help you ask garages for a fair price.';
   return '';
 }
+
+// Questions about himself. Fixed, so he can't make up a story about who he is.
+const asks = (t, r) => r.test(t);
+export function aboutAnswer(question) {
+  const t = question.toLowerCase().replace(/[’`]/g, "'").replace(/\s+/g, ' ').trim();
+  if (asks(t, /\bwho('s| is| has)? ?(made|built|created|developed|owns?|designed|programmed|behind)\b.{0,12}(you|this|garage agent|the app|it)\b|\bwho are you (built|made) by\b|\bwho('s| is) (your (boss|maker|owner|creator)|pg1|project.?gifted ?1)\b|\b(what('s| is)|about|heard of|know) (pg ?1|project.?gifted ?1)\b/))
+    return 'I’m the PG1 Garage Agent, built by Project-Gifted1. They make AI helpers, and I’m the one with the spanner.';
+  if (asks(t, /\b(what|which) (ai|model|llm|chat ?bot)\b.{0,20}(you|this|use|run)|\bare you (chat ?gpt|claude|gemini|grok|copilot|siri|alexa)\b/))
+    return 'I’m the PG1 Garage Agent, built by Project-Gifted1. I’m an AI, but I don’t share which model I run on.';
+  if (asks(t, /\bare you (a |an )?(real|human|person|ai|robot|bot|machine|actual|qualified|proper)\b/))
+    return 'I’m an AI, not a real mechanic. I can tell you what a fault could be, but only someone with the car in front of them can confirm it.';
+  if (asks(t, /\b(can|could|do|will) you (search|google|look (it |this |that |things )?up|check|browse|go on)\b.{0,20}(online|internet|web|google)|\bgoogle (it|this|that)\b/))
+    return 'I can’t search the web myself. For things inside the car I use a guide we researched, and each answer has a button so you can look it up online.';
+  if (asks(t, /^(hi|hey|hello)?[ ,]*(who|what) are you\b|\bwhat('s| is) your name\b|\bwhat (can|do) you (do|help)\b|\bhow can you help\b|\bwhat('s| is) (this app|garage agent)\b|\btell me about yourself\b/))
+    return 'I’m the PG1 Garage Agent, an AI mechanic built by Project-Gifted1. I explain NCT faults, warning lights and problems inside the car, and help you ask garages for a price.';
+  return '';
+}
+// Goes on the end of anything he says about a fault
+export const VERIFY = 'Get a professional mechanic to check it and confirm.';
 
 // Takes out things that could identify someone before a question leaves the device
 export const redact = s => String(s)

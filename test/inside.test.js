@@ -1,0 +1,46 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { ITEMS } from '../data/items.js';
+import { INSIDE, searchInside, webSearch } from '../data/inside.js';
+import { placeOf, placesOf, placeOfWords, lineFor, vary } from '../places.js';
+import { aboutAnswer, fixedAnswer, allowed, VERIFY } from '../ai/rules.js';
+import { parse, SYSTEM } from '../ai/worker.js';
+
+const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8'), css = readFileSync(new URL('../style.css', import.meta.url), 'utf8');
+test('every fault and topic leads to a spot that is drawn and can light up', () => {
+  for (const id of [...ITEMS, ...INSIDE].map(x => x.id)) {
+    const [view, spot] = placeOf(id);
+    assert.match(view, /^(front|inside|wheel|under)$/, id); assert.ok(html.includes(`k-${spot}"`), `${id} ${spot}`); assert.ok(css.includes(`.on-${spot} .k-${spot}`), spot);
+  }
+});
+test('he goes to the right place', () => {
+  for (const [id, want] of [['aircon', 'inside vents'], ['1.1.13', 'wheel brake'], ['5.2.3', 'wheel tyre'], ['6.1.2', 'under exhaust'], ['8.4.1', 'under sump'], ['7.1.2', 'inside seat'], ['4.1.1', 'front lights'], ['8.2.1', 'front engine'], ['2.1.3', 'under arms'], ['1.4.2', 'inside lever'], ['5.3.1', 'wheel spring'], ['0.1', 'front plate']]) assert.equal(placeOf(id).join(' '), want, id);
+  for (const [q, want] of [['my exhaust is blowing', 'under'], ['oil leak on the drive', 'under'], ['it grinds when I brake', 'wheel'], ['headlight is out', 'front'], ['seat belt is stuck', 'inside'], ['steering wheel shakes', 'inside'], ['windscreen is cracked', 'front']]) assert.equal(placeOfWords(q, searchInside(q)).view, want, q);
+  assert.deepEqual(placesOf(['1.1.13', '5.2.3', '6.1.2']), { view: 'wheel', spots: ['brake', 'tyre'] }); assert.equal(placesOf([]), null);
+  for (const v of ['front', 'inside', 'wheel', 'under']) for (const n of [0, 1, 2]) assert.ok(allowed(lineFor(v, n)));
+});
+test('cabin questions find the right topic', () => {
+  for (const [q, want] of [['my air con is not blowing cold', 'aircon'], ['the heater only blows cold air', 'heater'], ['fan only works on number 4', 'fan'], ['touchscreen is frozen', 'screen'], ['the drivers window won’t go up', 'windows'], ['key fob stopped working', 'fob'], ['battery keeps going flat', 'flat'], ['battery light is on', 'charge'], ['car won’t start', 'nostart'], ['usb port is dead', 'sockets'], ['interior light stays on', 'cabin'], ['heated seat not working', 'seats'], ['parking sensors keep beeping', 'camera'], ['central locking is broken', 'locks']]) assert.ok(searchInside(q).includes(want), `${q}: ${searchInside(q)}`);
+  assert.deepEqual(searchInside('windscreen is cracked'), []);
+  assert.match(webSearch(INSIDE[0]), /^https:\/\/duckduckgo\.com\/\?q=car%20air/);
+});
+test('he knows who he is, and does not hijack car questions', () => {
+  for (const q of ['who built you?', 'Who made this app', 'who are you', 'what are you?', 'what’s your name', 'who is Project-Gifted1', 'what can you do', 'what do you know about project gifted1']) assert.match(aboutAnswer(q), /Project-Gifted1/, q);
+  assert.match(aboutAnswer('are you a real mechanic'), /AI/); assert.match(aboutAnswer('what AI model are you using'), /don’t share/); assert.match(aboutAnswer('can you look it up online?'), /can’t search the web/);
+  for (const q of ['who makes good tyres', 'what is a track rod', 'are you sure its the pads', 'can you check my brakes', 'what can i do about rust', 'my aircon is gone']) assert.equal(aboutAnswer(q), '', q);
+});
+test('cabin dangers are fixed answers, comfort faults are not', () => {
+  for (const q of ['red oil light came on', 'can I replace the hybrid battery myself', 'what are the orange cables for', 'burning smell from the heater', 'smoke from the dash']) assert.ok(fixedAnswer(q), q);
+  for (const q of ['steering wheel buttons not working', 'my heated steering wheel is not working', 'air con not working', 'battery light is on', 'car won’t start']) assert.equal(fixedAnswer(q), '', q);
+  assert.ok(fixedAnswer('steering is not working'));
+});
+test('the AI can pick cabin topics, and the guide keeps our rules', () => {
+  assert.deepEqual(parse({ response: '{"items":["aircon","madeup"],"say":"Could be low on gas.","ask":""}' }).items, ['aircon']); assert.match(SYSTEM, /built by Project-Gifted1/);
+  for (const t of INSIDE) assert.doesNotMatch(`${t.could} ${t.check} ${t.who}`, /€|\bsafe to\b|definitely|—/, t.id);
+  assert.match(VERIFY, /professional mechanic/);
+});
+test('answers do not all open the same way', () => {
+  assert.equal(vary('Ah yeah, that could be the pads.', 0), 'That could be the pads.'); assert.equal(vary('Ah, that could be the pads.', 1), 'Right so. That could be the pads.');
+  for (const t of ['It could be the pads.', 'Often it’s a fuse.', 'A leak, maybe.']) assert.equal(vary(t, 1), t);
+});

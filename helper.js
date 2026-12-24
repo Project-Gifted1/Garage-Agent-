@@ -14,7 +14,7 @@ export function groupsOf(faults, codes = []) {
 
 export function greet({ faults, codes = [] }) {
   const n = faults.length + codes.length;
-  if (!n) return 'Show me your NCT report, or type in a fault. I’ll tell you what it means.';
+  if (!n) return 'How’s it going? Show me your NCT report, or ask about anything on the car, inside or out.';
   const bad = faults.filter(f => f.result === 'dangerous');
   if (bad.length) return `Leave the car where it is. ${bad.length === 1 ? 'One fault is' : `${bad.length} faults are`} marked dangerous: ${list(bad.map(nameOf))}.`;
   const mine = faults.filter(f => BY_ID.get(f.id).who === 'you').length;
