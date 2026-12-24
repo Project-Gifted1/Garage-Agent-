@@ -111,7 +111,7 @@ function helper(due) {
   const any = state.faults.length + state.codes.length > 0, view = { ...state, due };
   // A changed list gets a fresh answer, so an old one can't hide a dangerous fault
   const now = signature();
-  if (now !== about) { asked = ''; about = now; chatting = false; $('found').hidden = true; }
+  if (now !== about) { light(); asked = ''; about = now; chatting = false; $('found').hidden = true; }
   if (!chatting) speak(asked ? answer(asked, view) : greet(view));
   $('asks').replaceChildren(...(any ? Object.entries(QUESTIONS) : []).map(([k, q]) => {
     const b = el('button', '', q); b.setAttribute('aria-pressed', String(asked === k)); b.dataset.ask = k;
@@ -119,6 +119,17 @@ function helper(due) {
     return b;
   }));
 }
+// He looks the car over while he thinks, then the area he's talking about lights up.
+// It's a drawing: he can't see the real car, and the page says so.
+let dim;
+function light(groups = [], searching = false) {
+  clearTimeout(dim);
+  $('shop').setAttribute('class', ['workshop', searching ? 'searching' : '', ...new Set(groups.map(g => `on${g}`))].filter(Boolean).join(' '));
+  if (groups.length) dim = setTimeout(() => light(), 12000);
+}
+const AREAS = [[/brak|pedal/, 1], [/steer/, 2], [/tyre|wheel|sidewall/, 5], [/door/, 6], [/airbag/, 7], [/petrol|diesel|fuel|engine|throttle|accelerator|rev|steam|smoke|smell|overheat|coolant|radiator|battery|cut|stall|exhaust/, 8]];
+const areaOf = q => (AREAS.find(([r]) => r.test(q.toLowerCase())) || []).slice(1);
+
 // Questions typed in the driver's own words
 const AI = 'https://garage-agent-ai.gnfcw9w5rk.workers.dev/ask';
 const past = []; let waiting = false;
@@ -138,18 +149,20 @@ $('chat').onsubmit = async e => {
   const question = redact($('q').value.trim());
   if (question.length < 2 || waiting) return;
   asked = ''; chatting = true; document.querySelectorAll('[data-ask]').forEach(b => b.setAttribute('aria-pressed', 'false'));
-  const reply = (text, items = []) => { speak(text); showFound(items); past.push({ who: 'driver', text: question }, { who: 'mechanic', text }); past.splice(0, past.length - 4); $('q').value = ''; $('helper').scrollIntoView({ block: 'start', behavior: 'smooth' }); };
+  const reply = (text, items = [], where = items.map(id => +id[0])) => { light(where); speak(text); showFound(items); past.push({ who: 'driver', text: question }, { who: 'mechanic', text }); past.splice(0, past.length - 4); $('q').value = ''; $('helper').scrollIntoView({ block: 'start', behavior: 'smooth' }); };
   const code = readCodes(question)[0];
   const fixed = fixedAnswer(question, state.faults);
-  if (fixed) return reply(fixed);
+  if (fixed) return reply(fixed, [], areaOf(question)); // danger comes first, with no show
   if (code && question.length < 9) { dropExample(); add([], [code]); return reply(`I’ve looked up ${code}. It’s on your list below.`); }
-  waiting = true; $('send').disabled = true; $('says').textContent = 'Let me think…'; mood('reading'); $('found').hidden = true;
+  waiting = true; $('send').disabled = true; $('says').textContent = 'Let me think…'; mood('checking'); light([], true);
+  const began = Date.now(); $('found').hidden = true;
   const stop = new AbortController(), timer = setTimeout(() => stop.abort(), 20000);
   try {
     const mine = state.example ? [] : state.faults.map(({ id, result }) => ({ id, result }));
     const r = await fetch(AI, { method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'omit', signal: stop.signal, body: JSON.stringify({ question, faults: mine, codes: state.example ? [] : state.codes, history: past }) });
     const got = await r.json();
     if (!r.ok) throw new Error(got.error);
+    await new Promise(go => setTimeout(go, Math.max(0, 1300 - (Date.now() - began))));
     const say = got.say || (got.items.length ? 'Here’s the closest match from the NCT list.' : 'I’m not sure about that one. Tell me what you see, hear or feel.');
     reply(got.ask ? `${say} ${got.ask}` : say, got.items);
   } catch (err) {
