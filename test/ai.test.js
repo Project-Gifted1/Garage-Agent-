@@ -27,6 +27,7 @@ test('risky AI answers are thrown away', () => {
 test('AI output is cut down to known items', () => {
   assert.deepEqual(parse({ response: 'Sure! {"items":["1.1.13","99.9","5.2.3 Tyres"],"say":"It could be the pads.","ask":"Is it one side?"}' }), { items: ['1.1.13', '5.2.3'], say: 'It could be the pads.', ask: 'Is it one side?' });
   assert.equal(parse({ choices: [{ message: { content: '{"items":["1.1.13"],"say":"It costs €50"}' } }] }).say, ''); assert.equal(parse({ response: 'no idea' }), null);
+  assert.deepEqual(parse({ response: '{"items":["5.2.3"],"say":"I only know cars.","ask:""}' }), { items: ['5.2.3'], say: 'I only know cars.', ask: '' });
 });
 test('requests are cleaned', () => {
   assert.equal(readRequest({ question: '' }), null); assert.equal(readRequest(null), null);

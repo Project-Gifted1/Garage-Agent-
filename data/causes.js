@@ -1,0 +1,34 @@
+// The mechanic's notes: what usually causes the common faults, in our own words, with where we read it.
+// Read December 2026. Possible causes only. Format: [item numbers, causes with the usual one first, pages]
+const RAC = 'https://www.rac.co.uk/drive/advice/', AA = 'https://www.theaa.com/', KF = 'https://www.kwik-fit.com/', BC = 'https://www.blackcircles.com/', HF = 'https://www.halfords.com/', SR = 'https://www.startrescue.co.uk/breakdown-cover/motoring-advice/', HY = 'https://uk.haynes.com/blogs/tips-tutorials/';
+const LAMPS = [['A blown bulb', 'The wrong bulb, or one not fitted properly', 'A blown fuse, more likely if several lights are out', 'Damaged or corroded wiring'], [RAC + 'car-maintenance/how-to-change-a-car-headlight-bulb/', HY + 'h4-h7-and-other-car-bulbs-explained']];
+const NOTES = [
+[['1.1.13'], ['Normal wear, faster with stop-start driving, towing or hard braking', 'A sticking caliper holding the pad against the disc', 'Grinding usually means the pad is worn down to the metal'], [RAC + 'car-maintenance/brake-pads/', BC + 'news/how-to-tell-if-your-brake-pads-are-worn']],
+[['1.1.14'], ['Pads left until they were worn down to the metal', 'A sticking caliper', 'Rust, often on a car that sits for weeks', 'Normal wear over many miles'], [RAC + 'car-maintenance/brake-pads/', RAC + 'car-maintenance/what-to-do-if-your-car-brakes-seize/']],
+[['1.2.1', '1.1.16'], ['A sticking or seized caliper on one side', 'Pads or discs worn more on one side', 'A collapsed brake hose', 'Rust from the car sitting unused'], [BC + 'news/brake-imbalance-mot-fail', AA + 'car-care/advice/servicing/how-to-tell-if-your-brake-pads-or-discs-need-replacing']],
+[['1.4.1', '1.4.2', '1.1.15', '1.1.6'], ['A cable that has stretched or needs adjusting', 'Worn rear pads or shoes', 'A cable or mechanism that’s sticking'], [HY + 'what-is-a-car-s-parking-brake-and-how-does-it-work', BC + 'news/handbrake-mot-fail']],
+[['1.6'], ['A dirty, loose or failed wheel speed sensor', 'Low brake fluid, which can mean a leak', 'A fault in the ABS control unit', 'A poor electrical connection'], [BC + 'news/abs-light-mot-fail', SR + 'car-servicing-and-repairs/abs-sensors-what-are-they-what-do-they-do']],
+[['2.1.3', '5.3.4'], ['Normal wear in the joint', 'Rough roads and potholes, which wear it out sooner', 'The joint losing its grease'], [HF + 'motoring/car-parts/suspension-steering/track-rods-ends']],
+[['2.4'], ['Hitting a kerb or pothole', 'Worn springs or other suspension parts', 'Worn steering parts', 'Lowered or changed suspension'], [KF + 'blog/wheel-balancing-and-wheel-alignment-whats-the-difference', KF + 'blog/what-can-cause-excessive-or-uneven-tyre-wear']],
+[['3.4'], ['Rubber that has gone hard, cracked or split', 'Dirt, leaves or wax on the glass or blade', 'Blades that don’t fit the car or aren’t fitted right'], [RAC + 'car-maintenance/how-to-change-windscreen-wipers/', HF + 'car-repairs/advice/do-my-wiper-blades-need-replacing.html']],
+[['4.1.1', '4.2.1', '4.3.1', '4.4.1', '4.5.1', '4.6.1', '4.7.1'], ...LAMPS],
+[['5.1.3'], ['Normal wear over time', 'Rough roads', 'A humming or grinding that rises with speed is a common sign'], [RAC + 'car-maintenance/what-is-a-car-wheel-bearing-how-do-you-replace-them/', BC + 'news/wheel-bearing-mot-fail']],
+[['5.2.3'], ['Wear on both edges: too little air', 'Wear down the middle: too much air', 'Wear on one side: wheels out of line', 'Patchy wear: worn suspension or an unbalanced wheel'], [RAC + 'tyres/what-can-cause-excessive-or-uneven-tyre-wear/', KF + 'blog/what-can-cause-excessive-or-uneven-tyre-wear']],
+[['5.3.1'], ['Rust, once the coating on the spring cracks', 'Worn or leaking shock absorbers making it work harder', 'General wear and tear'], [AA + 'car-care/advice/repairs/coil-springs-breaking', RAC + 'car-maintenance/broken-coil-spring-symptoms-can-i-still-drive/']],
+[['5.3.2'], ['Normal wear, because they work all the time', 'Fluid leaking out', 'Loose or rusted mounting bolts'], [HY + 'front-shock-absorber-replacement', BC + 'news/shock-absorber-mot-fail']],
+[['6.1.2', '8.1.1'], ['Rust, worse on cars that only do short trips', 'A broken or corroded hanger or bracket', 'A crack or hole in a pipe or the silencer', 'A leaking gasket'], [KF + 'blog/common-exhaust-issues-and-how-to-spot-them', RAC + 'car-maintenance/common-exhaust-problems-you-need-to-be-aware-of/']],
+[['6.1.7'], ['A torn rubber boot letting dirt and water in', 'Grease leaking out of the joint', 'Normal wear, often heard as clicking when you turn'], [HF + 'motoring/car-parts/transmission/cv-joints-kits/']],
+[['7.1.5', '7.1.6'], ['A loose connector under a front seat', 'A worn clock spring, the coiled cable in the steering wheel', 'A faulty seat or crash sensor', 'Damaged wiring'], [BC + 'news/airbag-light-mot-failure', SR + 'safety-and-security/what-can-cause-the-airbag-light-to-come-on']],
+[['8.2.1'], ['A faulty oxygen sensor', 'A worn or clogged catalytic converter', 'Worn spark plugs or a misfire', 'Another engine sensor, such as the airflow sensor'], [KF + 'blog/why-are-there-emissions-tests-on-mots', RAC + 'know-how/reasons-your-engine-management-light-is-on/']],
+[['8.2.2'], ['A clogged air filter', 'A dirty or leaking fuel injector', 'A blocked soot filter (DPF), often from short, slow trips'], [RAC + 'know-how/engine-smoking-why-its-happening-and-what-to-do/', RAC + 'emissions/diesel-particulate-filters/']],
+[['8.4.1'], ['Rubber seals and gaskets that have gone hard with age', 'The sump gasket, or the washer on the drain plug', 'A damaged or badly fitted oil filter', 'If it’s coolant: a hose, the radiator or the water pump'], [AA + 'breakdown-cover/advice/car-oil-leaks', SR + 'car-servicing-and-repairs/water-is-leaking-from-under-my-car-what-should-i-do']],
+// Things inside the car already list their causes in data/inside.js, so these only add where we read it
+[['aircon'], [], [KF + 'blog/why-your-air-con-is-not-cold', BC + 'news/car-ac-repair-guide']],
+[['heater', 'fan'], [], [AA + 'car-care/advice/repairs/why-your-car-heater-is-not-working', RAC + 'car-maintenance/why-is-my-car-heater-not-working']],
+[['fuses', 'sockets', 'windows'], [], [RAC + 'car-maintenance/blown-car-fuse']],
+[['fob'], [], [RAC + 'know-how/key-fob-not-working-heres-what-to-do']],
+[['flat'], [], ['https://www.autotrader.co.uk/content/advice/why-is-my-car-battery-draining-ways-to-prevent-it']],
+[['charge', 'dash'], [], [RAC + 'know-how/dashboard-warning-lights']]
+];
+const SITE = { 'www.rac.co.uk': 'RAC', 'www.theaa.com': 'The AA', 'www.kwik-fit.com': 'Kwik Fit', 'www.blackcircles.com': 'Blackcircles', 'www.halfords.com': 'Halfords', 'www.startrescue.co.uk': 'Start Rescue', 'uk.haynes.com': 'Haynes', 'www.autotrader.co.uk': 'Auto Trader' };
+export const CAUSES = new Map(NOTES.flatMap(([ids, causes, pages]) => ids.map(id => [id, { causes, sources: pages.map(url => ({ url, site: SITE[new URL(url).hostname] })) }])));
