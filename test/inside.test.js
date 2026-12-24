@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { ITEMS } from '../data/items.js';
 import { INSIDE, searchInside, webSearch } from '../data/inside.js';
-import { placeOf, placesOf, placeOfWords, lineFor } from '../places.js';
+import { placeOf, placesOf, placeOfWords, lineFor, vary } from '../places.js';
 import { aboutAnswer, fixedAnswer, allowed, VERIFY } from '../ai/rules.js';
 import { parse, SYSTEM } from '../ai/worker.js';
 
@@ -26,7 +26,7 @@ test('cabin questions find the right topic', () => {
   assert.match(webSearch(INSIDE[0]), /^https:\/\/duckduckgo\.com\/\?q=car%20air/);
 });
 test('he knows who he is, and does not hijack car questions', () => {
-  for (const q of ['who built you?', 'Who made this app', 'who are you', 'what are you?', 'what’s your name', 'who is Project-Gifted1', 'what can you do']) assert.match(aboutAnswer(q), /Project-Gifted1/, q);
+  for (const q of ['who built you?', 'Who made this app', 'who are you', 'what are you?', 'what’s your name', 'who is Project-Gifted1', 'what can you do', 'what do you know about project gifted1']) assert.match(aboutAnswer(q), /Project-Gifted1/, q);
   assert.match(aboutAnswer('are you a real mechanic'), /AI/); assert.match(aboutAnswer('what AI model are you using'), /don’t share/); assert.match(aboutAnswer('can you look it up online?'), /can’t search the web/);
   for (const q of ['who makes good tyres', 'what is a track rod', 'are you sure its the pads', 'can you check my brakes', 'what can i do about rust', 'my aircon is gone']) assert.equal(aboutAnswer(q), '', q);
 });
@@ -39,4 +39,8 @@ test('the AI can pick cabin topics, and the guide keeps our rules', () => {
   assert.deepEqual(parse({ response: '{"items":["aircon","madeup"],"say":"Could be low on gas.","ask":""}' }).items, ['aircon']); assert.match(SYSTEM, /built by Project-Gifted1/);
   for (const t of INSIDE) assert.doesNotMatch(`${t.could} ${t.check} ${t.who}`, /€|\bsafe to\b|definitely|—/, t.id);
   assert.match(VERIFY, /professional mechanic/);
+});
+test('answers do not all open the same way', () => {
+  assert.equal(vary('Ah yeah, that could be the pads.', 0), 'That could be the pads.'); assert.equal(vary('Ah, that could be the pads.', 1), 'Right so. That could be the pads.');
+  for (const t of ['It could be the pads.', 'Often it’s a fuse.', 'A leak, maybe.']) assert.equal(vary(t, 1), t);
 });

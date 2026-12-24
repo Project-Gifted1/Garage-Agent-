@@ -1,7 +1,7 @@
 import { BY_ID, RESULTS, readSheet, readCodes, search, deadlines, nice, sortFaults, garageMessage } from './core.js';
 import { fixedAnswer, redact, aboutAnswer, VERIFY } from './ai/rules.js';
 import { INSIDE_BY_ID, searchInside, webSearch } from './data/inside.js';
-import { placesOf, placeOfWords, lineFor } from './places.js';
+import { placesOf, placeOfWords, lineFor, vary } from './places.js';
 import { QUESTIONS, groupsOf, greet, answer, calendar } from './helper.js';
 const $ = id => document.getElementById(id);
 // Text only ever goes in as text, so nothing typed or read from a photo can run as code.
@@ -177,7 +177,7 @@ $('chat').onsubmit = async e => {
     await new Promise(go => setTimeout(go, Math.max(0, 1800 - (Date.now() - began))));
     const say = got.say || (got.items.length ? 'Here’s the closest match from the NCT list.' : 'I’m not sure about that one. Tell me what you see, hear or feel.');
     const end = got.from === 'ai' && (got.items.length || !/\b(garage|mechanic|only know)/i.test(say)) ? VERIFY : '';
-    reply([say, got.ask, end].filter(Boolean).join(' '), got.items, got.items.length ? placesOf(got.items) : guess);
+    reply([vary(say, trips), got.ask, end].filter(Boolean).join(' '), got.items, got.items.length ? placesOf(got.items) : guess);
   } catch (err) {
     // The AI is off, busy or out of reach, so use the word search instead
     const inside = searchInside(question), near = inside.length ? inside : search(question).slice(0, 3).map(i => i.id);

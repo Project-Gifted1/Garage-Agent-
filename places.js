@@ -42,3 +42,6 @@ const LINES = {
   under: ['Up on the lift with her, so.', 'I’ll get in underneath and have a look.', 'Give me a second, I’ll grab the torch.']
 };
 export const lineFor = (view, n) => LINES[view][n % 3];
+// The AI likes to open every answer the same way, so swap the opener for a different one each time
+const OPEN = ['', 'Right so. ', '', 'Okay. ', 'Ah yeah. ', ''];
+export const vary = (say, n) => { const rest = say.replace(/^(ah|oh)?,? ?(yeah|right so|right|okay|sure)?[,.] /i, ''); return rest === say ? say : OPEN[n % OPEN.length] + rest[0].toUpperCase() + rest.slice(1); };

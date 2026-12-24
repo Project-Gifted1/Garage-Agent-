@@ -38,7 +38,7 @@ export function fixedAnswer(question, faults = []) {
 const asks = (t, r) => r.test(t);
 export function aboutAnswer(question) {
   const t = question.toLowerCase().replace(/[’`]/g, "'").replace(/\s+/g, ' ').trim();
-  if (asks(t, /\bwho('s| is| has)? ?(made|built|created|developed|owns?|designed|programmed|behind)\b.{0,12}(you|this|garage agent|the app|it)\b|\bwho are you (built|made) by\b|\bwho('s| is) (your (boss|maker|owner|creator)|pg1|project.?gifted ?1)\b|\bwhat('s| is) (pg1|project.?gifted ?1)\b/))
+  if (asks(t, /\bwho('s| is| has)? ?(made|built|created|developed|owns?|designed|programmed|behind)\b.{0,12}(you|this|garage agent|the app|it)\b|\bwho are you (built|made) by\b|\bwho('s| is) (your (boss|maker|owner|creator)|pg1|project.?gifted ?1)\b|\b(what('s| is)|about|heard of|know) (pg ?1|project.?gifted ?1)\b/))
     return 'I’m the PG1 Garage Agent, built by Project-Gifted1. They make AI helpers, and I’m the one with the spanner.';
   if (asks(t, /\b(what|which) (ai|model|llm|chat ?bot)\b.{0,20}(you|this|use|run)|\bare you (chat ?gpt|claude|gemini|grok|copilot|siri|alexa)\b/))
     return 'I’m the PG1 Garage Agent, built by Project-Gifted1. I’m an AI, but I don’t share which model I run on.';
