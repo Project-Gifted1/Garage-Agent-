@@ -107,8 +107,7 @@ async function prepare(file) {
   return c;
 }
 let reading = false;
-$('photo').onchange = async () => {
-  const file = $('photo').files[0]; $('photo').value = '';
+async function readPhoto(file) {
   if (!file || reading) return;
   reading = true; say(''); $('busy').hidden = false; $('bar').value = 0; $('busyText').textContent = 'Getting the reader ready…';
   let worker, canvas;
@@ -129,7 +128,13 @@ $('photo').onchange = async () => {
     if (canvas) canvas.width = canvas.height = 0;
     $('busy').hidden = true; reading = false;
   }
-};
+}
+$('photo').onchange = () => { const file = $('photo').files[0]; $('photo').value = ''; readPhoto(file); };
+// On a laptop: drop a photo anywhere, or paste one
+addEventListener('dragover', e => { if ([...e.dataTransfer.types].includes('Files')) { e.preventDefault(); document.body.classList.add('drop'); } });
+addEventListener('dragleave', e => { if (!e.relatedTarget) document.body.classList.remove('drop'); });
+addEventListener('drop', e => { document.body.classList.remove('drop'); if (e.dataTransfer.files.length) { e.preventDefault(); scrollTo(0, 0); readPhoto(e.dataTransfer.files[0]); } });
+addEventListener('paste', e => { const file = [...e.clipboardData.files][0]; if (file) { e.preventDefault(); scrollTo(0, 0); readPhoto(file); } });
 
 $('example').onclick = () => {
   state.example = true; state.codes = ['P0420'];

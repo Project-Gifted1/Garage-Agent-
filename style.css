@@ -55,3 +55,16 @@ footer{margin-top:40px;padding-top:18px;border-top:1px solid var(--line);color:v
 @media(max-width:350px){.nums{grid-template-columns:1fr 1fr}}
 [data-m=a]{margin-top:10px}[data-m=b]{margin-top:20px}[data-m=c]{margin:12px 0}[data-m=d]{min-height:1.5em;margin-top:8px}
 .mine{display:flex;align-items:center;gap:10px;min-height:44px;margin:8px 0 -6px;cursor:pointer}.mine input{width:22px;height:22px;accent-color:var(--blue);margin:0}
+button:hover,.btn:hover{border-color:var(--blue)}
+.wideonly{display:none}
+.drop::after{content:"Drop the photo to read it";position:fixed;inset:12px;display:grid;place-items:center;background:#0a0f1de6;border:3px dashed var(--blue);border-radius:16px;font-size:1.4rem;font-weight:700}
+@media(hover:hover) and (pointer:fine){.wideonly{display:inline}}
+@media(min-width:900px){
+.wrap{max-width:1080px;padding:28px 32px 56px}
+main>section:first-of-type,main>p,main>details{max-width:680px}
+footer p{max-width:760px}
+.cols{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:32px;align-items:start}
+.side h2:first-child{margin-top:0}
+.num b{font-size:1.9rem}.num{padding:16px 8px}.num span{font-size:.95rem}
+}
+@media print{header,main>section:first-of-type,.pick,.top button,#clear,#copy,#share,details{display:none}}

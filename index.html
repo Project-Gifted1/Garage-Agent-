@@ -3,12 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; connect-src 'self'; img-src 'self' blob:; style-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; connect-src 'self'; img-src 'self' blob:; style-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <title>Failed your NCT? | Garage Agent</title>
 <meta name="description" content="See what each NCT fault means, which ones you could fix yourself, and get a message ready to send to garages. Free, no sign-up.">
 <meta name="theme-color" content="#0a0f1d">
-<link rel="icon" href="img/pg1-mark.png">
+<link rel="icon" href="img/icon-192.png">
+<link rel="apple-touch-icon" href="img/icon-192.png">
+<link rel="manifest" href="manifest.webmanifest">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -23,7 +25,7 @@
     <div><input type="file" id="photo" accept="image/*"><label for="photo" class="btn main wide">Photo of your NCT report</label></div>
     <button id="example">See an example</button>
   </div>
-  <p class="small soft" data-m="a">Your photo is read on your phone. It isn’t uploaded or saved. The first photo downloads about 7 MB.</p>
+  <p class="small soft" data-m="a">Works on phones, tablets and laptops. Your photo is read on this device. It isn’t uploaded or saved. The first photo downloads about 7 MB.<span class="wideonly"> You can also drop a photo onto the page, or paste one.</span></p>
   <div id="busy" class="notice" hidden><p id="busyText" role="status"></p><progress id="bar" max="1" value="0" aria-label="Reading the photo"></progress></div>
   <div id="msg" class="notice warn" role="status" hidden></div>
   <div class="field" data-m="b">
@@ -38,8 +40,10 @@
   <div id="danger" class="notice bad" role="alert" hidden><p><strong>Marked dangerous: don’t drive the car.</strong></p><p>It’s an offence to use it on the road until that fault is fixed. Ask a garage to collect it or come to you.</p></div>
   <div class="nums" id="nums"></div>
   <p class="small soft" data-m="c">Check this list against your report. Photos can be misread.</p>
+  <div class="cols"><div>
   <div id="faults"></div>
   <div id="codes"></div>
+  </div><div class="side">
 
   <h2>Your retest</h2>
   <div class="field"><label class="lab" for="date">Date of your test</label><input type="date" id="date"></div>
@@ -53,6 +57,7 @@
   <div class="two" data-m="a"><button id="copy" class="main">Copy</button><button id="share">Share</button></div>
   <p id="copied" class="small" role="status" data-m="d"></p>
   <button id="clear" class="plain">Clear everything</button>
+  </div></div>
 </section>
 
 <h2>Good to know</h2>
