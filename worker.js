@@ -1,125 +1,47 @@
+// Smartcar sign-in, kept for later and switched off. Nothing on the site uses it.
+// It answers "off" unless SMARTCAR_ENABLED is set to "true" on the worker.
+const HEADERS = { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer' };
+const COOKIE = '__Host-ga_state';
+const reply = (body, status = 200, extra = {}) => new Response(JSON.stringify(body), { status, headers: { ...HEADERS, ...extra } });
+const CLEAR = { 'Set-Cookie': `${COOKIE}=; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=0` };
+
 export default {
-  async fetch(request, env, ctx) {
+  async fetch(request, env) {
     const url = new URL(request.url);
+    if (request.method !== 'GET') return reply({ error: 'method_not_allowed' }, 405);
+    if (env.SMARTCAR_ENABLED !== 'true') return reply({ status: 'off', message: 'Car connection is switched off.' }, url.pathname === '/' ? 200 : 503);
+    if (!env.SMARTCAR_CLIENT_ID || !env.SMARTCAR_CLIENT_SECRET || !env.SMARTCAR_REDIRECT_URI) return reply({ error: 'not_configured' }, 503);
 
-    const corsHeaders = {
-      'Access-Control-Allow-Origin': '*',
-      'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-      'Access-Control-Allow-Headers': 'Content-Type, Authorization',
-    };
-
-    if (request.method === 'OPTIONS') {
-      return new Response(null, { headers: corsHeaders });
-    }
-
-    const clientId = env.SMARTCAR_CLIENT_ID || 'b29a00b0-21d3-46d3-b942-6be8e474ce04';
-    const redirectUri = env.SMARTCAR_REDIRECT_URI || 'https://garage-agent-api.gnfcw9w5rk.workers.dev/oauth/callback';
-
-    // 1. Smartcar Login Route (Live Mode)
     if (url.pathname === '/login') {
-      const authUrl = `https://connect.smartcar.com/oauth/authorize?response_type=code&client_id=${clientId}&redirect_uri=${encodeURIComponent(redirectUri)}&scope=read_vehicle_info+read_odometer+read_location&mode=live`;
-      return Response.redirect(authUrl, 302);
+      const state = crypto.randomUUID();
+      const to = new URL('https://connect.smartcar.com/oauth/authorize');
+      to.search = new URLSearchParams({ response_type: 'code', client_id: env.SMARTCAR_CLIENT_ID, redirect_uri: env.SMARTCAR_REDIRECT_URI, scope: 'read_vehicle_info read_odometer', mode: 'live', state }).toString();
+      return new Response(null, { status: 302, headers: { Location: to.toString(), 'Cache-Control': 'no-store', 'Set-Cookie': `${COOKIE}=${state}; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=600` } });
     }
 
-    // 2. OAuth Callback: Token Exchange & Initial Vehicle Data Fetch
     if (url.pathname === '/oauth/callback') {
+      const sent = url.searchParams.get('state');
+      const kept = (request.headers.get('Cookie') || '').split(/;\s*/).find(c => c.startsWith(COOKIE + '='))?.slice(COOKIE.length + 1);
+      if (!sent || !kept || sent !== kept) return reply({ error: 'sign_in_expired' }, 400, CLEAR);
       const code = url.searchParams.get('code');
-      const error = url.searchParams.get('error');
-
-      if (error) {
-        return new Response(JSON.stringify({ status: 'error', error: error }), {
-          status: 400,
-          headers: { ...corsHeaders, 'Content-Type': 'application/json' }
-        });
-      }
-
-      if (!code) {
-        return new Response(JSON.stringify({ status: 'error', message: 'Missing auth code' }), {
-          status: 400,
-          headers: { ...corsHeaders, 'Content-Type': 'application/json' }
-        });
-      }
-
+      if (!code) return reply({ error: 'sign_in_cancelled' }, 400, CLEAR);
       try {
-        // Step A: Exchange Auth Code for Access Token
-        const tokenResponse = await fetch('https://auth.smartcar.com/oauth/token', {
+        const got = await fetch('https://auth.smartcar.com/oauth/token', {
           method: 'POST',
-          headers: {
-            'Content-Type': 'application/x-www-form-urlencoded',
-            'Authorization': 'Basic ' + btoa(clientId + ':' + env.SMARTCAR_CLIENT_SECRET)
-          },
-          body: new URLSearchParams({
-            grant_type: 'authorization_code',
-            code: code,
-            redirect_uri: redirectUri
-          })
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded', Authorization: 'Basic ' + btoa(`${env.SMARTCAR_CLIENT_ID}:${env.SMARTCAR_CLIENT_SECRET}`) },
+          body: new URLSearchParams({ grant_type: 'authorization_code', code, redirect_uri: env.SMARTCAR_REDIRECT_URI })
         });
-
-        const tokenData = await tokenResponse.json();
-
-        if (!tokenResponse.ok) {
-          return new Response(JSON.stringify({ status: 'token_exchange_failed', details: tokenData }), {
-            status: tokenResponse.status,
-            headers: { ...corsHeaders, 'Content-Type': 'application/json' }
-          });
-        }
-
-        const accessToken = tokenData.access_token;
-
-        // Step B: Get List of Vehicles
-        const vehiclesResponse = await fetch('https://api.smartcar.com/v2.0/vehicles', {
-          headers: {
-            'Authorization': `Bearer ${accessToken}`
-          }
-        });
-
-        const vehiclesData = await vehiclesResponse.json();
-
-        if (!vehiclesResponse.ok || !vehiclesData.vehicles || vehiclesData.vehicles.length === 0) {
-          return new Response(JSON.stringify({ status: 'no_vehicles_found', tokens: tokenData, vehicles_response: vehiclesData }), {
-            status: 200,
-            headers: { ...corsHeaders, 'Content-Type': 'application/json' }
-          });
-        }
-
-        const vehicleId = vehiclesData.vehicles[0];
-
-        // Step C: Fetch Vehicle Attributes & Odometer
-        const [infoRes, odoRes] = await Promise.all([
-          fetch(`https://api.smartcar.com/v2.0/vehicles/${vehicleId}`, {
-            headers: { 'Authorization': `Bearer ${accessToken}` }
-          }),
-          fetch(`https://api.smartcar.com/v2.0/vehicles/${vehicleId}/odometer`, {
-            headers: { 'Authorization': `Bearer ${accessToken}` }
-          })
-        ]);
-
-        const info = await infoRes.json();
-        const odometer = await odoRes.json();
-
-        // Step D: Output complete success payload
-        return new Response(JSON.stringify({
-          status: 'success',
-          vehicle_id: vehicleId,
-          vehicle_info: info,
-          odometer: odometer,
-          tokens: tokenData
-        }, null, 2), {
-          status: 200,
-          headers: { ...corsHeaders, 'Content-Type': 'application/json' }
-        });
-
-      } catch (err) {
-        return new Response(JSON.stringify({ status: 'server_error', message: err.message }), {
-          status: 500,
-          headers: { ...corsHeaders, 'Content-Type': 'application/json' }
-        });
-      }
+        if (!got.ok) return reply({ error: 'sign_in_failed' }, 502, CLEAR);
+        const auth = { headers: { Authorization: `Bearer ${(await got.json()).access_token}` } };
+        const read = async path => { const r = await fetch(`https://api.smartcar.com/v2.0/vehicles${path}`, auth); if (!r.ok) throw new Error('read'); return r.json(); };
+        const id = (await read('')).vehicles?.[0];
+        if (!id) return reply({ error: 'no_car_found' }, 404, CLEAR);
+        const path = '/' + encodeURIComponent(id);
+        const [car, odo] = await Promise.all([read(path), read(path + '/odometer')]);
+        // Access tokens and the car's ID stay here. Only these four facts go back.
+        return reply({ make: car.make, model: car.model, year: car.year, odometer_km: odo.distance }, 200, CLEAR);
+      } catch { return reply({ error: 'car_not_reached' }, 502, CLEAR); }
     }
-
-    // Default route
-    return new Response(JSON.stringify({ message: "Garage Agent Worker Active" }), {
-      headers: { ...corsHeaders, 'Content-Type': 'application/json' }
-    });
+    return reply({ error: 'not_found' }, 404);
   }
 };
