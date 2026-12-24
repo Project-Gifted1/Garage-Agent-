@@ -1,457 +1,86 @@
-<!DOCTYPE html>
-<html lang="en">
+<!doctype html>
+<html lang="en-IE">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Garage Agent™ | Project_Gifted1™ Autonomous AI Diagnostics</title>
-  <style>
-    :root {
-      --bg-dark: #0a0f1d;
-      --card-bg: #141c2e;
-      --card-border: #232f48;
-      --accent-blue: #00d2ff;
-      --text-main: #ffffff;
-      --text-muted: #8c9ba5;
-      --status-green: #00e676;
-      --status-red: #ff5252;
-    }
-
-    body {
-      margin: 0;
-      padding: 16px;
-      background-color: var(--bg-dark);
-      color: var(--text-main);
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-    }
-
-    .container {
-      max-width: 600px;
-      margin: 0 auto;
-    }
-
-    header {
-      display: flex;
-      justify-content: space-between;
-      align-items: flex-start;
-      margin-bottom: 20px;
-      position: relative;
-    }
-
-    .brand-title {
-      font-size: 1.4rem;
-      font-weight: 700;
-      color: var(--accent-blue);
-      margin: 0;
-    }
-
-    .brand-sub {
-      font-size: 0.8rem;
-      color: var(--text-muted);
-      margin-top: 4px;
-    }
-
-    .options-wrapper {
-      position: relative;
-    }
-
-    .btn-options {
-      background: var(--card-bg);
-      border: 1px solid var(--card-border);
-      color: var(--text-main);
-      padding: 6px 12px;
-      border-radius: 6px;
-      font-size: 0.85rem;
-      cursor: pointer;
-    }
-
-    .dropdown-menu {
-      display: none;
-      position: absolute;
-      top: 100%;
-      right: 0;
-      margin-top: 6px;
-      width: 220px;
-      background: #101728;
-      border: 1px solid var(--card-border);
-      border-radius: 8px;
-      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
-      z-index: 100;
-      overflow: hidden;
-    }
-
-    .dropdown-menu.show {
-      display: block;
-    }
-
-    .dropdown-item {
-      padding: 12px 14px;
-      font-size: 0.85rem;
-      color: var(--text-main);
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      border-bottom: 1px solid rgba(255, 255, 255, 0.05);
-    }
-
-    .dropdown-item.disabled {
-      color: var(--text-muted);
-      opacity: 0.6;
-    }
-
-    .metrics-grid {
-      display: grid;
-      grid-template-columns: repeat(4, 1fr);
-      gap: 8px;
-      margin-bottom: 20px;
-    }
-
-    .metric-card {
-      background: var(--card-bg);
-      border: 1px solid var(--card-border);
-      border-radius: 8px;
-      padding: 10px 6px;
-      text-align: center;
-    }
-
-    .metric-label {
-      font-size: 0.65rem;
-      color: var(--text-muted);
-      text-transform: uppercase;
-      letter-spacing: 0.5px;
-      margin-bottom: 6px;
-    }
-
-    .metric-value {
-      font-size: 0.9rem;
-      font-weight: 700;
-    }
-
-    .val-green { color: var(--status-green); }
-    .val-red { color: var(--status-red); }
-
-    .panel {
-      background: var(--card-bg);
-      border: 1px solid var(--card-border);
-      border-radius: 12px;
-      padding: 16px;
-      margin-bottom: 20px;
-    }
-
-    .panel-header {
-      font-size: 1rem;
-      font-weight: 600;
-      margin-bottom: 16px;
-      display: flex;
-      align-items: center;
-      gap: 8px;
-    }
-
-    .btn-connect {
-      display: block;
-      width: 100%;
-      background: linear-gradient(135deg, #7c4dff, #651fff);
-      color: white;
-      text-align: center;
-      padding: 12px 0;
-      border-radius: 8px;
-      text-decoration: none;
-      font-weight: 600;
-      font-size: 0.95rem;
-      margin-bottom: 16px;
-      box-sizing: border-box;
-    }
-
-    .input-group {
-      margin-bottom: 12px;
-    }
-
-    .input-group label {
-      display: block;
-      font-size: 0.75rem;
-      color: var(--text-muted);
-      margin-bottom: 6px;
-    }
-
-    .input-field {
-      width: 100%;
-      background: #0d1322;
-      border: 1px solid var(--card-border);
-      border-radius: 6px;
-      padding: 10px 12px;
-      color: var(--text-main);
-      font-family: monospace;
-      font-size: 0.9rem;
-      box-sizing: border-box;
-    }
-
-    .actions-grid {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 10px;
-      margin-top: 16px;
-    }
-
-    .btn-action {
-      background: #0091ea;
-      border: none;
-      color: white;
-      padding: 10px;
-      border-radius: 6px;
-      font-weight: 600;
-      font-size: 0.85rem;
-      cursor: pointer;
-    }
-
-    .btn-secondary { background: #00838f; }
-
-    .agent-card {
-      background: #0e1626;
-      border-left: 4px solid #00d2ff;
-      border-radius: 6px;
-      padding: 12px;
-      margin-bottom: 12px;
-    }
-
-    .agent-card.warning { border-left-color: #ff9800; }
-
-    .agent-card-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-bottom: 8px;
-    }
-
-    .agent-title {
-      font-size: 0.95rem;
-      font-weight: 600;
-      color: #00d2ff;
-    }
-
-    .agent-title.warning { color: #ff9800; }
-
-    .badge {
-      border: 1px solid #00d2ff;
-      color: #00d2ff;
-      font-size: 0.75rem;
-      padding: 2px 8px;
-      border-radius: 4px;
-    }
-
-    .badge.warning {
-      border-color: #ff9800;
-      color: #ff9800;
-    }
-
-    .agent-body {
-      font-size: 0.8rem;
-      color: var(--text-muted);
-      line-height: 1.4;
-    }
-
-    .timeline {
-      font-family: monospace;
-      font-size: 0.75rem;
-      line-height: 1.8;
-    }
-
-    .log-line {
-      color: var(--text-muted);
-      border-bottom: 1px dashed rgba(255,255,255,0.05);
-      padding-bottom: 4px;
-      margin-bottom: 4px;
-    }
-
-    .log-green { color: var(--status-green); }
-    .log-blue { color: #60a5fa; }
-    .log-red { color: var(--status-red); }
-  </style>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; connect-src 'self'; img-src 'self' blob:; style-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<title>Failed your NCT? | Garage Agent</title>
+<meta name="description" content="See what each NCT fault means, which ones you could fix yourself, and get a message ready to send to garages. Free, no sign-up.">
+<meta name="theme-color" content="#0a0f1d">
+<link rel="icon" href="img/icon-192.png">
+<link rel="apple-touch-icon" href="img/icon-192.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="style.css">
 </head>
 <body>
+<div class="wrap">
+<header><img src="img/pg1-mark.png" alt=""><div class="brand">Garage Agent<small>PG1 Sovereign Intelligence</small></div></header>
+<main>
+<h1>Failed your NCT?</h1>
+<p>See what each fault means, which ones you could fix yourself, and get a message ready to send to garages.</p>
 
-  <div class="container">
-    <header>
-      <div>
-        <h1 class="brand-title">🔧 Garage Agent™</h1>
-        <div class="brand-sub">Project_Gifted1™ Autonomous AI Diagnostics</div>
-      </div>
-      <div class="options-wrapper">
-        <button class="btn-options" onclick="toggleMenu(event)">⚙️ Options ▾</button>
-        <div id="options-dropdown" class="dropdown-menu">
-          <div class="dropdown-item">🟢 FSM Status: Active</div>
-          <div class="dropdown-item disabled">🏎️ ECU Remapping (Beta)</div>
-          <div class="dropdown-item disabled">📺 Repair Video Guides</div>
-        </div>
-      </div>
-    </header>
-
-    <div class="metrics-grid">
-      <div class="metric-card">
-        <div class="metric-label">Battery</div>
-        <div class="metric-value val-green" id="val-battery">-- V</div>
-      </div>
-      <div class="metric-card">
-        <div class="metric-label">Door State</div>
-        <div class="metric-value val-green" id="val-door">--</div>
-      </div>
-      <div class="metric-card">
-        <div class="metric-label">Odometer</div>
-        <div class="metric-value val-green" id="val-odometer">-- km</div>
-      </div>
-      <div class="metric-card">
-        <div class="metric-label">Fuel Level</div>
-        <div class="metric-value val-green" id="val-fuel">⛽ --%</div>
-      </div>
-    </div>
-
-    <div class="panel">
-      <div class="panel-header">📋 Telemetry & Commands</div>
-      
-      <a href="https://garage-agent-api.gnfcw9w5rk.workers.dev/login" class="btn-connect">
-        🚗 Connect Vehicle (Smartcar)
-      </a>
-
-      <div class="input-group">
-        <label>VIN / Vehicle ID</label>
-        <input type="text" id="field-vin" class="input-field" placeholder="Awaiting vehicle connection..." />
-      </div>
-
-      <div class="input-group">
-        <label>Active DTC Codes</label>
-        <input type="text" id="field-dtc" class="input-field" placeholder="No active DTC codes loaded" />
-      </div>
-
-      <div class="actions-grid">
-        <button class="btn-action" onclick="runAgents()">🚀 Run Parallel Agents</button>
-        <button class="btn-action btn-secondary" onclick="toggleLock()">🔒 Lock / Unlock</button>
-      </div>
-    </div>
-
-    <div class="panel" id="hypotheses-panel">
-      <div class="panel-header">🎯 Diagnostic Hypotheses</div>
-      <div id="hypotheses-container">
-        <div style="font-size: 0.8rem; color: var(--text-muted);">No active diagnostic scan performed. Tap 'Run Parallel Agents' to execute.</div>
-      </div>
-    </div>
-
-    <div class="panel">
-      <div class="panel-header">📜 Agent Audit Timeline</div>
-      <div class="timeline" id="timeline-log">
-        <div class="log-line">[INIT] Standby mode. Awaiting live telematics handshake.</div>
-      </div>
-    </div>
-
+<section aria-label="Add your faults">
+  <div class="stack row">
+    <div><input type="file" id="photo" accept="image/*"><label for="photo" class="btn main wide">Photo of your NCT report</label></div>
+    <button id="example">See an example</button>
   </div>
+  <p class="small soft" data-m="a">Works on phones, tablets and laptops. Your photo is read on this device. It isn’t uploaded or saved. The first photo downloads about 7 MB.<span class="wideonly"> You can also drop a photo onto the page, or paste one.</span></p>
+  <div id="busy" class="notice" hidden><p id="busyText" role="status"></p><progress id="bar" max="1" value="0" aria-label="Reading the photo"></progress></div>
+  <div id="msg" class="notice warn" role="status" hidden></div>
+  <div class="field" data-m="b">
+    <label class="lab" for="find">Or add a fault yourself</label>
+    <input type="text" id="find" placeholder="Try tyre, 5.2.3 or P0420" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="60">
+    <div id="hits" class="hits"></div>
+  </div>
+</section>
 
-  <script>
-    function getTimestamp() {
-      const d = new Date();
-      return d.toTimeString().split(' ')[0];
-    }
+<section id="results" hidden>
+  <h2 id="resTitle" tabindex="-1">Your faults</h2>
+  <div id="danger" class="notice bad" role="alert" hidden><p><strong>Marked dangerous: don’t drive the car.</strong></p><p>It’s an offence to use it on the road until that fault is fixed. Ask a garage to collect it or come to you.</p></div>
+  <div class="nums" id="nums"></div>
+  <p class="small soft" data-m="c">Check this list against your report. Photos can be misread.</p>
+  <div class="cols"><div>
+  <div id="faults"></div>
+  <div id="codes"></div>
+  </div><div class="side">
 
-    function addLog(msg, cssClass = '') {
-      const timeline = document.getElementById('timeline-log');
-      const logLine = document.createElement('div');
-      logLine.className = `log-line ${cssClass}`;
-      logLine.innerText = `[${getTimestamp()}] ${msg}`;
-      timeline.appendChild(logLine);
-    }
+  <h2>Your retest</h2>
+  <div class="field"><label class="lab" for="date">Date of your test</label><input type="date" id="date"></div>
+  <div id="due" class="notice"></div>
 
-    window.addEventListener('DOMContentLoaded', () => {
-      const params = new URLSearchParams(window.location.search);
-      const vehicleId = params.get('vehicle_id');
-      const odometer = params.get('odometer');
-      const fuel = params.get('fuel');
-      const battery = params.get('battery');
-      const dtc = params.get('dtc');
+  <h2>Message for garages</h2>
+  <p>Send the same message to two or three garages, so you can compare prices for the same work.</p>
+  <div class="field"><label class="lab" for="car">Your car (optional)</label><input type="text" id="car" placeholder="2014 Ford Focus 1.6 diesel" maxlength="60" autocomplete="off"></div>
+  <label class="lab" for="out">Your message</label>
+  <textarea id="out" spellcheck="false"></textarea>
+  <div class="two" data-m="a"><button id="copy" class="main">Copy</button><button id="share">Share</button></div>
+  <p id="copied" class="small" role="status" data-m="d"></p>
+  <button id="clear" class="plain">Clear everything</button>
+  </div></div>
+</section>
 
-      if (vehicleId) {
-        document.getElementById('field-vin').value = vehicleId;
-        addLog(`[OAUTH SUCCESS] Smartcar authorization verified.`, 'log-green');
-        addLog(`[TELEMETRY] Connected vehicle VIN: ${vehicleId}`, 'log-blue');
-      }
-      if (odometer) {
-        document.getElementById('val-odometer').innerText = `${odometer} km`;
-        addLog(`[TELEMETRY] Odometer live reading: ${odometer} km`, 'log-green');
-      }
-      if (fuel) {
-        document.getElementById('val-fuel').innerText = `⛽ ${fuel}%`;
-      }
-      if (battery) {
-        document.getElementById('val-battery').innerText = `${battery} V`;
-      }
-      if (dtc) {
-        document.getElementById('field-dtc').value = dtc;
-      }
-    });
-
-    document.addEventListener('click', (e) => {
-      const dropdown = document.getElementById('options-dropdown');
-      if (!e.target.closest('.options-wrapper')) {
-        dropdown.classList.remove('show');
-      }
-    });
-
-    function toggleMenu(e) {
-      e.stopPropagation();
-      document.getElementById('options-dropdown').classList.toggle('show');
-    }
-
-    function runAgents() {
-      const dtcInput = document.getElementById('field-dtc').value.trim();
-      const container = document.getElementById('hypotheses-container');
-
-      if (!dtcInput) {
-        addLog(`[WARN] No DTC codes provided for analysis.`, 'log-red');
-        container.innerHTML = '<div style="font-size: 0.8rem; color: var(--text-muted);">Enter active DTC codes to execute analysis.</div>';
-        return;
-      }
-
-      addLog(`[AGENT] FSM triggering diagnostic agents for: ${dtcInput}...`);
-      container.innerHTML = '';
-
-      if (dtcInput.includes('P0171') || dtcInput.includes('P0174')) {
-        container.innerHTML = `
-          <div class="agent-card">
-            <div class="agent-card-header">
-              <span class="agent-title">Agent 1: Intake Air Leakage</span>
-              <span class="badge">Rating: 88%</span>
-            </div>
-            <div class="agent-body">
-              Codes ${dtcInput} indicate lean mixture condition. High probability of vacuum line leak or faulty MAF sensor.
-            </div>
-          </div>
-        `;
-      } else {
-        container.innerHTML = `
-          <div class="agent-card">
-            <div class="agent-card-header">
-              <span class="agent-title">Agent 1: DTC Code Evaluation</span>
-              <span class="badge">Rating: 90%</span>
-            </div>
-            <div class="agent-body">
-              Target fault code (${dtcInput}) registered. Telemetry parameters evaluated.
-            </div>
-          </div>
-        `;
-      }
-
-      addLog('[COMPLETE] Diagnostic hypotheses generated.', 'log-green');
-    }
-
-    function toggleLock() {
-      const doorEl = document.getElementById('val-door');
-      const isUnlocked = doorEl.innerText === 'UNLOCKED';
-
-      if (isUnlocked) {
-        doorEl.innerText = 'LOCKED';
-        doorEl.className = 'metric-value val-red';
-        addLog('[CMD] Executing vehicle LOCK sequence...', 'log-blue');
-      } else {
-        doorEl.innerText = 'UNLOCKED';
-        doorEl.className = 'metric-value val-green';
-        addLog('[CMD] Executing vehicle UNLOCK sequence...', 'log-blue');
-      }
-    }
-  </script>
+<h2>Good to know</h2>
+<details><summary>What minor, major and dangerous mean</summary>
+<ul><li><strong>Minor:</strong> a small fault that still needs fixing. Your report says what to do next.</li><li><strong>Major:</strong> the car failed. Fix it and pass a retest.</li><li><strong>Dangerous:</strong> the car failed and must not be used on the road until it’s fixed.</li></ul></details>
+<details><summary>What a retest costs</summary>
+<p>A retest is €40. It’s free if it doesn’t need the test lane equipment, for example for wipers or number plates. Your report shows which one you need.</p>
+<p>Book within 21 days of your first test and have it done within 30 days. After that you pay for a full test, €60.</p>
+<p><a href="https://www.ncts.ie" rel="noopener">Book on ncts.ie</a></p></details>
+<details><summary>If you think the result is wrong</summary>
+<p>Tell the staff before you leave the test centre, because the car needs to be seen as it was tested. If that doesn’t settle it, send NCTS a written complaint. After that you can go to the appeals board or the District Court.</p></details>
+<details><summary>Before you agree to any work</summary>
+<ul><li>Get the price in writing, with VAT.</li><li>Ask to see the fault on the car.</li><li>Ask which jobs are needed to pass and which can wait.</li><li>For a warning light, ask for the fault code before any part is replaced.</li></ul></details>
+<details><summary>What this can’t do</summary>
+<p>It explains your report. It can’t see your car, so it can’t tell you the cause for certain, and a garage may find more once the car is on the ramp. It doesn’t show repair prices, because we don’t have reliable Irish ones yet.</p></details>
+</main>
+<footer>
+<p>Independent. Not affiliated with or endorsed by NCTS, Applus or the RSA. Your NCT report and ncts.ie come first if anything here differs. Rules and fees checked December 2026.</p>
+<p>Item list from <a href="https://www.irishstatutebook.ie/eli/2023/si/4/made/en/print" rel="noopener">S.I. No. 4 of 2023</a>, explained in our own words. Fault codes from <a href="https://github.com/foerbsnavi/OBDex" rel="noopener">OBDex</a> (CC0). Photo reading by <a href="https://github.com/naptha/tesseract.js" rel="noopener">Tesseract.js</a>.</p>
+<p>Built by Project-Gifted1™</p>
+</footer>
+</div>
+<script src="vendor/ocr/tesseract.min.js" defer></script>
+<script type="module" src="app.js"></script>
 </body>
 </html>

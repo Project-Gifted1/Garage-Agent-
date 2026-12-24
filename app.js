@@ -1,77 +1,153 @@
-// Configuration
-const SMARTCAR_CLIENT_ID = 'b29a00b0-21d3-46d3-b942-6be8e474ce04';
-const WORKER_URL = 'https://garage-agent.gnfcw9w5rk.workers.dev';
+import { BY_ID, RESULTS, readSheet, readCodes, search, deadlines, nice, sortFaults, garageMessage } from './core.js';
+const $ = id => document.getElementById(id);
+// Text only ever goes in as text, so nothing typed or read from a photo can run as code.
+const el = (tag, cls, ...kids) => { const n = document.createElement(tag); if (cls) n.className = cls; n.append(...kids); return n; };
+const state = { faults: [], codes: [], example: false };
+const WHO = { you: 'You could fix this yourself', either: 'You might fix this yourself', garage: 'Garage job' };
+const NAMES = { minor: 'Minor', major: 'Major', dangerous: 'Dangerous' };
+const today = () => { const d = new Date(); return [d.getFullYear(), String(d.getMonth() + 1).padStart(2, '0'), String(d.getDate()).padStart(2, '0')].join('-'); };
+$('date').max = today();
 
-// Current Lock State Tracker
-let isLocked = true;
+const say = text => { $('msg').hidden = !text; $('msg').textContent = text || ''; };
 
-// 1. Lock / Unlock Vehicle Function
-async function toggleLock() {
-  const logTimeline = document.getElementById('timeline');
-  const action = isLocked ? 'unlock' : 'lock';
-  
-  logTimeline.innerHTML += `<div class="timeline-entry">[CMD] Sending ${action.toUpperCase()} command...</div>`;
-
+// Fault codes
+const files = new Map();
+async function lookUp(code) {
+  const p = code.slice(0, 2);
+  if (!files.has(p)) files.set(p, fetch(`data/codes-${p}.json`).then(r => r.ok ? r.json() : r.status === 404 ? {} : Promise.reject(new Error('load'))));
+  try { return (await files.get(p))[code] || null; } catch (e) { files.delete(p); throw e; }
+}
+async function codeCard(code) {
+  const card = el('div', 'fault'), top = el('div', 'top', el('h3', '', `Fault code ${code}`)), rm = el('button', '', 'Remove');
+  rm.setAttribute('aria-label', `Remove ${code}`);
+  rm.onclick = () => { state.codes = state.codes.filter(c => c !== code); draw(); };
+  top.append(rm); card.append(top);
   try {
-    const response = await fetch(`${WORKER_URL}/api/security`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action: action })
-    });
+    const hit = await lookUp(code);
+    if (hit) card.append(el('p', '', hit[0]), el('p', 'small soft', 'Common causes:'), el('ul', 'small', ...hit[1].map(c => el('li', '', c))), el('p', 'small soft', 'These are possible causes, not a diagnosis. Have it tested before you buy a part.'));
+    else card.append(el('p', '', 'This isn’t in our list. It may be specific to your car’s maker, so ask a garage or dealer to look it up.'));
+  } catch { card.append(el('p', '', 'Couldn’t load the fault code list. Check your connection and add the code again.')); }
+  return card;
+}
 
-    if (response.ok) {
-      isLocked = !isLocked;
-      const doorElem = document.querySelectorAll('.telem-value')[1];
-      if (doorElem) {
-        doorElem.textContent = isLocked ? 'LOCKED' : 'UNLOCKED';
-        doorElem.style.color = isLocked ? '#ff5964' : '#4edd85';
-      }
-      logTimeline.innerHTML += `<div class="timeline-entry" style="color: #4edd85;">[SUCCESS] Vehicle ${action}ed successfully.</div>`;
-    } else {
-      isLocked = !isLocked;
-      const doorElem = document.querySelectorAll('.telem-value')[1];
-      if (doorElem) {
-        doorElem.textContent = isLocked ? 'LOCKED' : 'UNLOCKED';
-        doorElem.style.color = isLocked ? '#ff5964' : '#4edd85';
-      }
-      logTimeline.innerHTML += `<div class="timeline-entry" style="color: #00d2ff;">[SIM] Network bypass: Toggled lock state locally.</div>`;
-    }
-  } catch (err) {
-    isLocked = !isLocked;
-    const doorElem = document.querySelectorAll('.telem-value')[1];
-    if (doorElem) {
-      doorElem.textContent = isLocked ? 'LOCKED' : 'UNLOCKED';
-      doorElem.style.color = isLocked ? '#ff5964' : '#4edd85';
-    }
-    logTimeline.innerHTML += `<div class="timeline-entry" style="color: #00d2ff;">[SIM] Network bypass: Toggled lock state locally.</div>`;
+// Results
+function faultCard(f) {
+  const i = BY_ID.get(f.id), card = el('article', `fault ${f.result || ''}`), rm = el('button', '', 'Remove');
+  rm.setAttribute('aria-label', `Remove ${i.name}`);
+  rm.onclick = () => { state.faults = state.faults.filter(x => x.id !== f.id); draw(); };
+  const pick = el('fieldset', 'pick', el('legend', '', 'What your report says'));
+  for (const r of [...RESULTS].reverse()) {
+    const b = el('button', '', NAMES[r]);
+    b.type = 'button'; b.setAttribute('aria-pressed', String(f.result === r)); b.dataset.key = f.id + r;
+    b.onclick = () => { f.result = f.result === r ? '' : r; draw(); document.querySelector(`[data-key="${f.id + r}"]`)?.focus(); };
+    pick.append(b);
+  }
+  card.append(el('div', 'top', el('h3', '', i.name), rm), el('p', `who ${i.who}`, `${WHO[i.who]} · Item ${i.id}`), el('p', '', i.means), el('p', '', el('strong', '', 'What to do: '), i.todo), pick);
+  if (i.who !== 'garage') {
+    const box = el('input'), row = el('label', 'mine', box, 'I’ll fix this one myself');
+    box.type = 'checkbox'; box.checked = !!f.mine; box.dataset.key = f.id + 'mine';
+    box.onchange = () => { f.mine = box.checked; draw(); document.querySelector(`[data-key="${f.id}mine"]`)?.focus(); };
+    card.append(row);
+  }
+  return card;
+}
+function number(value, label) { return el('div', 'num', el('b', '', String(value)), el('span', '', label)); }
+
+let turn = 0;
+async function draw() {
+  const mine = ++turn, any = state.faults.length + state.codes.length > 0;
+  $('results').hidden = !any;
+  if (!any) return;
+  const due = deadlines($('date').value, today()), list = sortFaults(state.faults);
+  $('resTitle').textContent = state.example ? 'Example faults' : 'Your faults';
+  $('danger').hidden = !list.some(f => f.result === 'dangerous');
+  $('nums').replaceChildren(
+    number(list.length + state.codes.length, 'to look at'),
+    number(list.filter(f => BY_ID.get(f.id).who === 'you').length, 'fix yourself'),
+    number(list.filter(f => BY_ID.get(f.id).who !== 'you').length + state.codes.length, 'may need garage'),
+    number(due ? Math.max(0, due.daysLeft) : '–', 'days to retest'));
+  $('faults').replaceChildren(...list.map(faultCard));
+  const box = $('due'); box.className = 'notice';
+  if (!due) box.replaceChildren(el('p', '', 'Add the date to see your retest deadline.'));
+  else if (due.daysLeft < 0) { box.className = 'notice warn'; box.replaceChildren(el('p', '', 'The 30 days are up, so you’ll need a full test (€60).')); }
+  else {
+    box.replaceChildren(
+      el('p', '', due.daysToBook >= 0 ? el('span', '', 'Book by ', el('strong', '', nice(due.bookBy))) : el('span', '', el('strong', '', 'The 21 days to book have passed. '), 'If you haven’t booked, ring NCTS today.')),
+      el('p', '', 'Have it done by ', el('strong', '', nice(due.doneBy))),
+      el('p', 'small soft', 'If your report shows a different date, go by the report.'));
+    if (due.daysToBook < 5) box.className = 'notice warn';
+  }
+  $('out').value = garageMessage({ faults: state.faults, codes: state.codes, car: $('car').value.trim(), due }) || 'Nothing to ask a garage about. You’re fixing it all yourself.';
+  const out = $('out'); out.style.height = 'auto'; out.style.height = `${out.scrollHeight + 4}px`;
+  const cards = await Promise.all(state.codes.map(codeCard));
+  if (mine === turn) $('codes').replaceChildren(...cards);
+}
+function dropExample() { if (state.example) { state.faults = []; state.codes = []; state.example = false; $('date').value = ''; $('car').value = ''; } }
+function add(faults, codes) {
+  for (const f of faults) if (!state.faults.some(x => x.id === f.id)) state.faults.push(f);
+  for (const c of codes) if (!state.codes.includes(c)) state.codes.push(c);
+  draw();
+}
+const showResults = () => { $('results').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); $('resTitle').focus({ preventScroll: true }); };
+
+// Typing a fault
+$('find').oninput = () => {
+  const q = $('find').value, codes = readCodes(q.replace(/\s/g, '')), hits = codes.length ? [] : search(q);
+  const row = (id, name, go) => { const b = el('button', '', el('span', '', id), name); b.onclick = () => { dropExample(); go(); $('find').value = ''; $('hits').replaceChildren(); say(''); showResults(); }; return b; };
+  $('hits').replaceChildren(...codes.map(c => row(c, 'Look up this fault code', () => add([], [c]))), ...hits.map(i => row(i.id, i.name, () => add([{ id: i.id, result: '' }], []))));
+  if (q.trim().length > 2 && !codes.length && !hits.length) $('hits').append(el('p', 'small soft', 'Nothing matches. Try one word, or the item number on your report.'));
+};
+
+// Reading a photo, all on this device
+async function prepare(file) {
+  const img = await createImageBitmap(file, { imageOrientation: 'from-image' });
+  const k = Math.min(2, Math.max(1, 1600 / Math.max(1, Math.min(img.width, img.height)))), s = Math.min(k, 3000 / Math.max(img.width, img.height));
+  const c = document.createElement('canvas'); c.width = Math.round(img.width * s); c.height = Math.round(img.height * s);
+  const g = c.getContext('2d'); g.drawImage(img, 0, 0, c.width, c.height); img.close();
+  return c;
+}
+let reading = false;
+async function readPhoto(file) {
+  if (!file || reading) return;
+  reading = true; say(''); $('busy').hidden = false; $('bar').value = 0; $('busyText').textContent = 'Getting the reader ready…';
+  let worker, canvas;
+  try {
+    canvas = await prepare(file).catch(() => { throw new Error('photo'); });
+    const base = new URL('vendor/ocr/', location.href).href.replace(/\/$/, '');
+    let failed; const broke = new Promise((_, no) => { failed = no; }); broke.catch(() => {});
+    worker = await Promise.race([broke, Tesseract.createWorker('eng', 1, { workerPath: `${base}/worker.min.js`, corePath: base, langPath: base, workerBlobURL: false, errorHandler: failed,
+      logger: m => { if (m.status === 'recognizing text') { $('busyText').textContent = 'Reading your report…'; $('bar').value = m.progress; } } })]);
+    await worker.setParameters({ tessedit_pageseg_mode: '6', preserve_interword_spaces: '1' });
+    const { data } = await worker.recognize(canvas), got = readSheet(data.text);
+    if (got.faults.length + got.codes.length) { dropExample(); add(got.faults, got.codes); showResults(); }
+    else say('Couldn’t find any faults in that photo. Lay the page flat in good light and fill the picture with the Visual Defects part, or add the faults yourself below.');
+  } catch (e) {
+    say(e && e.message === 'photo' ? 'Couldn’t open that file. Use a photo or screenshot (JPG or PNG).' : 'Couldn’t read the photo on this device. Check your connection and try again, or add the faults yourself below.');
+  } finally {
+    if (worker) worker.terminate();
+    if (canvas) canvas.width = canvas.height = 0;
+    $('busy').hidden = true; reading = false;
   }
 }
+$('photo').onchange = () => { const file = $('photo').files[0]; $('photo').value = ''; readPhoto(file); };
+// On a laptop: drop a photo anywhere, or paste one
+addEventListener('dragover', e => { if ([...e.dataTransfer.types].includes('Files')) { e.preventDefault(); document.body.classList.add('drop'); } });
+addEventListener('dragleave', e => { if (!e.relatedTarget) document.body.classList.remove('drop'); });
+addEventListener('drop', e => { document.body.classList.remove('drop'); if (e.dataTransfer.files.length) { e.preventDefault(); scrollTo(0, 0); readPhoto(e.dataTransfer.files[0]); } });
+addEventListener('paste', e => { const file = [...e.clipboardData.files][0]; if (file) { e.preventDefault(); scrollTo(0, 0); readPhoto(file); } });
 
-// 2. Run Parallel Agents Function (With Confidence Ratings)
-function runAgents() {
-  const container = document.getElementById('hypotheses-container');
-  const timeline = document.getElementById('timeline');
-  const dtcValue = document.getElementById('dtc-input').value;
-
-  timeline.innerHTML += `<div class="timeline-entry">[AGENT] FSM triggering diagnostic agents...</div>`;
-
-  container.innerHTML = `
-    <div class="hypo-card">
-      <div style="display: flex; justify-content: space-between; align-items: center;">
-        <span style="font-size: 0.85rem; font-weight: bold; color: #00d2ff;">Agent 1: Intake Air Leakage</span>
-        <span style="background: rgba(0, 210, 255, 0.15); color: #00d2ff; border: 1px solid #00d2ff; padding: 2px 6px; border-radius: 4px; font-size: 0.75rem; font-weight: bold;">Rating: 88%</span>
-      </div>
-      <div class="hypo-desc">Codes ${dtcValue} indicate lean mixture on both banks. High probability of vacuum line rupture or faulty MAF sensor.</div>
-    </div>
-
-    <div class="hypo-card" style="border-left-color: #ff9f43; margin-top: 10px;">
-      <div style="display: flex; justify-content: space-between; align-items: center;">
-        <span style="font-size: 0.85rem; font-weight: bold; color: #ff9f43;">Agent 2: Fuel Delivery Low</span>
-        <span style="background: rgba(255, 159, 67, 0.15); color: #ff9f43; border: 1px solid #ff9f43; padding: 2px 6px; border-radius: 4px; font-size: 0.75rem; font-weight: bold;">Rating: 74%</span>
-      </div>
-      <div class="hypo-desc">Fuel pressure sitting at 3.9 BAR. Recommend checking fuel filter flow rate and pump duty cycle.</div>
-    </div>
-  `;
-
-  timeline.innerHTML += `<div class="timeline-entry" style="color: #4edd85;">[COMPLETE] Diagnostic hypotheses generated.</div>`;
-}
+$('example').onclick = () => {
+  state.example = true; state.codes = ['P0420'];
+  state.faults = [{ id: '5.2.3', result: 'major' }, { id: '4.7.1', result: 'minor' }, { id: '4.1.2', result: 'major' }];
+  const d = new Date(); d.setDate(d.getDate() - 4);
+  $('date').value = [d.getFullYear(), String(d.getMonth() + 1).padStart(2, '0'), String(d.getDate()).padStart(2, '0')].join('-');
+  $('car').value = '2014 Ford Focus 1.6 diesel'; say(''); draw(); showResults();
+};
+$('date').onchange = draw; $('car').oninput = draw;
+$('copy').onclick = async () => {
+  try { await navigator.clipboard.writeText($('out').value); $('copied').textContent = 'Copied. Paste it into a text, WhatsApp or email.'; }
+  catch { $('out').focus(); $('out').select(); $('copied').textContent = 'Couldn’t copy it for you. The message is selected, so copy it from there.'; }
+};
+if (!navigator.share) { $('share').hidden = true; $('copy').parentElement.className = 'stack'; }
+$('share').onclick = () => navigator.share({ text: $('out').value }).catch(() => {});
+$('clear').onclick = () => { state.faults = []; state.codes = []; state.example = false; $('date').value = ''; $('car').value = ''; $('copied').textContent = ''; draw(); scrollTo(0, 0); $('find').focus({ preventScroll: true }); };
