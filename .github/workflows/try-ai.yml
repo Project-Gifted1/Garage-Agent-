@@ -22,7 +22,7 @@ jobs:
         run: |
           set -o pipefail
           npx wrangler deploy -c ai/wrangler.toml --env test 2>&1 | grep -viE "account|token"
-      - run: sleep 20; node tools/try-ai.mjs https://garage-agent-ai-test.gnfcw9w5rk.workers.dev
+      - run: sleep 75; node tools/try-ai.mjs https://garage-agent-ai-test.gnfcw9w5rk.workers.dev
       - name: Take the test copy down
         if: always()
         run: npx wrangler delete -c ai/wrangler.toml --env test --force 2>&1 | grep -viE 'account|token' || true
