@@ -6,7 +6,7 @@ const $ = id => document.getElementById(id);
 const el = (tag, cls, ...kids) => { const n = document.createElement(tag); if (cls) n.className = cls; n.append(...kids); return n; };
 const state = { faults: [], codes: [], example: false };
 const WHO = { you: 'You could fix this yourself', either: 'You might fix this yourself', garage: 'Garage job' };
-const NAMES = { minor: 'Minor', major: 'Major', dangerous: 'Dangerous' };
+const NAMES = { minor: 'Advisory', major: 'Major', dangerous: 'Dangerous' };
 const today = () => { const d = new Date(); return [d.getFullYear(), String(d.getMonth() + 1).padStart(2, '0'), String(d.getDate()).padStart(2, '0')].join('-'); };
 $('date').max = today();
 
@@ -45,7 +45,7 @@ function faultCard(f) {
     b.onclick = () => { f.result = f.result === r ? '' : r; draw(); document.querySelector(`[data-key="${f.id + r}"]`)?.focus(); };
     pick.append(b);
   }
-  card.append(el('div', 'top', el('h3', '', i.name), rm), el('p', `who ${i.who}`, `${WHO[i.who]} · Item ${i.id}`), el('p', '', i.means), el('p', '', el('strong', '', 'What to do: '), i.todo), pick);
+  card.append(el('div', 'top', el('h3', '', i.name), rm), el('p', `who ${i.who}`, f.note ? `${WHO[i.who]} · ${f.note[0].toUpperCase()}${f.note.slice(1)}` : WHO[i.who]), el('p', '', i.means), el('p', '', el('strong', '', 'What to do: '), i.todo), pick);
   if (i.who !== 'garage') {
     const box = el('input'), row = el('label', 'mine', box, 'I’ll fix this one myself');
     box.type = 'checkbox'; box.checked = !!f.mine; box.dataset.key = f.id + 'mine';
@@ -255,7 +255,7 @@ $('find').oninput = () => {
   const q = $('find').value, codes = readCodes(q.replace(/\s/g, '')), hits = codes.length ? [] : search(q);
   const row = (id, name, go) => { const b = el('button', '', el('span', '', id), name); b.onclick = () => { dropExample(); go(); $('find').value = ''; $('hits').replaceChildren(); say(''); showResults(); }; return b; };
   $('hits').replaceChildren(...codes.map(c => row(c, 'Look up this fault code', () => add([], [c]))), ...hits.map(i => row(i.id, i.name, () => add([{ id: i.id, result: '' }], []))));
-  if (q.trim().length > 2 && !codes.length && !hits.length) $('hits').append(el('p', 'small soft', 'Nothing matches. Try one word, or the item number on your report.'));
+  if (q.trim().length > 2 && !codes.length && !hits.length) $('hits').append(el('p', 'small soft', 'Nothing matches. Try one word from your report, like “lamp” or “joint”.'));
 };
 
 // Reading a photo, all on this device
@@ -263,7 +263,25 @@ async function prepare(file) {
   const img = await createImageBitmap(file, { imageOrientation: 'from-image' });
   const k = Math.min(2, Math.max(1, 1600 / Math.max(1, Math.min(img.width, img.height)))), s = Math.min(k, 3000 / Math.max(img.width, img.height));
   const c = document.createElement('canvas'); c.width = Math.round(img.width * s); c.height = Math.round(img.height * s);
-  const g = c.getContext('2d'); g.drawImage(img, 0, 0, c.width, c.height); img.close();
+  const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(img, 0, 0, c.width, c.height); img.close();
+  // Even out shadows and drop highlighter: compare each spot with the paper around it, using the green channel
+  const w = Math.max(1, Math.round(c.width / 40)), h = Math.max(1, Math.round(c.height / 40)), m = document.createElement('canvas'); m.width = w; m.height = h;
+  const mg = m.getContext('2d', { willReadFrequently: true }); mg.imageSmoothingQuality = 'high'; mg.drawImage(c, 0, 0, w, h);
+  const small = mg.getImageData(0, 0, w, h).data, paper = new Float32Array(w * h);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    let top = 0; for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) top = Math.max(top, small[4 * (Math.min(h - 1, Math.max(0, y + j)) * w + Math.min(w - 1, Math.max(0, x + i))) + 1]);
+    paper[y * w + x] = Math.max(60, top);
+  }
+  const all = g.getImageData(0, 0, c.width, c.height), d = all.data;
+  for (let y = 0, p = 0; y < c.height; y++) {
+    const fy = Math.min(h - 1.001, Math.max(0, y / 40 - .5)), y0 = fy | 0, ty = fy - y0, y1 = Math.min(h - 1, y0 + 1);
+    for (let x = 0; x < c.width; x++, p += 4) {
+      const fx = Math.min(w - 1.001, Math.max(0, x / 40 - .5)), x0 = fx | 0, tx = fx - x0, x1 = Math.min(w - 1, x0 + 1);
+      const bg = (paper[y0 * w + x0] * (1 - tx) + paper[y0 * w + x1] * tx) * (1 - ty) + (paper[y1 * w + x0] * (1 - tx) + paper[y1 * w + x1] * tx) * ty;
+      const v = Math.max(0, Math.min(255, (d[p + 1] / bg - .35) * 425)); d[p] = d[p + 1] = d[p + 2] = v;
+    }
+  }
+  g.putImageData(all, 0, 0);
   return c;
 }
 let reading = false;
