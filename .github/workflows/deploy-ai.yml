@@ -21,3 +21,9 @@ jobs:
       - run: |
           set -o pipefail
           npx wrangler deploy -c ai/wrangler.toml 2>&1 | grep -viE 'account|token'
+      - name: Pass on the search key, if there is one
+        env:
+          SEARCH_KEY: ${{ secrets.SEARCH_KEY }}
+        run: |
+          if [ -z "$SEARCH_KEY" ]; then echo "No search key yet. He uses our own guide."; exit 0; fi
+          printf %s "$SEARCH_KEY" | npx wrangler secret put SEARCH_KEY -c ai/wrangler.toml 2>&1 | grep -viE 'account|token'

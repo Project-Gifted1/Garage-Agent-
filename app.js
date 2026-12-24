@@ -108,14 +108,35 @@ function speak(text, how) {
   $('says').textContent = text;
   if (!aloud(text)) mood(how || 'talking', Math.min(3500, 900 + text.length * 22));
 }
+// A walk round the car, one fault at a time, worst first
+let walk = -1;
+function stops() { return [...sortFaults(state.faults).map(f => ({ ids: [f.id], name: BY_ID.get(f.id).name, result: f.result, note: f.note, text: `${BY_ID.get(f.id).means} ${BY_ID.get(f.id).todo}` })), ...state.codes.map(c => ({ ids: ['8.2.1'], name: `Fault code ${c}`, text: 'Its common causes are in your list below. Ask a garage to test it before you buy a part.' }))]; }
+function walkTo(n) {
+  const all = stops(), s = all[n]; walk = s ? n : -1;
+  $('walk').hidden = !s; $('asks').hidden = !!s; $('chat').hidden = !!s; $('found').hidden = true;
+  if (!s) return;
+  chatting = true; asked = ''; goTo(placesOf(s.ids), false, true);
+  const last = n === all.length - 1;
+  $('walkNow').textContent = `${n + 1} of ${all.length}`; $('back').disabled = !n; $('next').textContent = last ? 'Finish' : 'Next';
+  speak(`${s.name}${s.result ? `, ${NAMES[s.result].toLowerCase()}` : ''}${s.note ? `, ${s.note}` : ''}. ${s.result === 'dangerous' ? 'Don’t drive the car until this is fixed. ' : ''}${s.text}`);
+}
+function endWalk(done) {
+  walkTo(-1); goTo(); const all = stops(), bad = all.filter(s => s.result === 'dangerous').length;
+  speak(done ? `That’s the lot, ${all.length} ${all.length === 1 ? 'thing' : 'things'} to sort. ${bad ? 'Leave the car where it is until the dangerous one is fixed. ' : ''}The message for garages is ready below. ${VERIFY}` : 'No bother. What would you like to know?');
+  document.querySelector('[data-walk]')?.focus({ preventScroll: true });
+}
+$('next').onclick = () => walk + 1 < stops().length ? walkTo(walk + 1) : endWalk(true);
+$('back').onclick = () => walkTo(Math.max(0, walk - 1));
+$('stopWalk').onclick = () => endWalk(false);
 const signature = () => JSON.stringify([state.faults.map(f => [f.id, f.result]), state.codes]);
 function helper(due) {
   const any = state.faults.length + state.codes.length > 0, view = { ...state, due };
   // A changed list gets a fresh answer, so an old one can't hide a dangerous fault
   const now = signature();
-  if (now !== about) { goTo(); asked = ''; about = now; chatting = false; $('found').hidden = true; }
+  if (now !== about) { if (walk >= 0) walkTo(-1); goTo(); asked = ''; about = now; chatting = false; $('found').hidden = true; }
   if (!chatting) speak(asked ? answer(asked, view) : greet(view));
-  $('asks').replaceChildren(...(any ? Object.entries(QUESTIONS) : []).map(([k, q]) => {
+  const tour = el('button', 'tour', 'Walk me round my car'); tour.dataset.walk = '1'; tour.onclick = () => { walkTo(0); $('next').focus({ preventScroll: true }); $('helper').scrollIntoView({ block: 'start', behavior: 'smooth' }); };
+  $('asks').replaceChildren(...(any ? [tour] : []), ...(any ? Object.entries(QUESTIONS) : []).map(([k, q]) => {
     const b = el('button', '', q); b.setAttribute('aria-pressed', String(asked === k)); b.dataset.ask = k;
     b.onclick = () => { asked = k; chatting = false; goTo(); $('found').hidden = true; helper(due); document.querySelector(`[data-ask="${k}"]`)?.focus({ preventScroll: true }); $('helper').scrollIntoView({ block: 'nearest', behavior: 'smooth' }); };
     return b;
@@ -124,34 +145,46 @@ function helper(due) {
 // He looks the car over while he thinks, then the area he's talking about lights up.
 // It's a drawing: he can't see the real car, and the page says so.
 let dim, trips = 0;
-function goTo(place, searching = false) {
+function goTo(place, searching = false, stay = false) {
   clearTimeout(dim);
   const { view, spots } = place || { view: 'front', spots: [] };
   $('scene').setAttribute('class', ['scene', `at-${view}`, searching ? 'searching' : '', ...(searching ? [] : spots.map(s => `on-${s}`))].filter(Boolean).join(' '));
-  if (spots.length && !searching) dim = setTimeout(() => $('scene').setAttribute('class', `scene at-${view}`), 14000);
+  if (spots.length && !searching && !stay) dim = setTimeout(() => $('scene').setAttribute('class', `scene at-${view}`), 14000);
 }
 
 // Questions typed in the driver's own words
 const AI = 'https://garage-agent-ai.gnfcw9w5rk.workers.dev/ask';
 const past = []; let waiting = false;
-function insideCard(t) {
+// Looks up the usual causes on motoring sites. Returns null when search is off, busy or slow.
+async function lookUpCauses(id) {
+  try {
+    const r = await fetch(AI.replace(/ask$/, 'look'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'omit', signal: AbortSignal.timeout(14000), body: JSON.stringify({ id }) });
+    const got = await r.json(); return r.ok && got.from === 'web' && got.causes?.length ? got : null;
+  } catch { return null; }
+}
+function causeList(got) {
+  const links = got.sources.filter(s => /^https:\/\//.test(s.url)).map(s => { const a = el('a', '', s.site); a.href = s.url; a.target = '_blank'; a.rel = 'noopener noreferrer'; return a; });
+  const from = el('p', 'small soft', 'Found on '); links.forEach((a, n) => from.append(...(n ? [n === links.length - 1 ? ' and ' : ', '] : []), a));
+  return el('div', 'causes', el('p', '', el('strong', '', 'What usually causes it:')), el('ol', '', ...got.causes.map(c => el('li', '', c))), from);
+}
+function insideCard(t, web) {
   const look = el('a', 'btn', 'Look it up online'); look.href = webSearch(t); look.target = '_blank'; look.rel = 'noopener noreferrer';
   look.setAttribute('aria-label', `Look up ${t.name.toLowerCase()} online, opens DuckDuckGo in a new tab`);
   const line = (label, text) => el('p', '', el('strong', '', `${label}: `), text);
-  return el('div', 'hit', el('h3', '', t.name), line('What it could be', t.could), line('Check first', t.check), line('Who to ask', t.who), look,
+  return el('div', 'hit', el('h3', '', t.name), line('What it could be', t.could), ...(web ? [causeList(web)] : []), line('Check first', t.check), line('Who to ask', t.who), look,
     el('p', 'small guide', 'This is a guide, not a diagnosis. Get a professional mechanic to inspect the car before you pay for parts.'));
 }
-function showFound(items) {
+function showFound(items, web) {
   const box = $('found'); box.hidden = !items.length;
   const serious = items.some(id => /^(1|2|5)\.|^6\.1\.[13]$/.test(id));
   box.replaceChildren(...(serious ? [el('p', 'notice warn', 'Don’t put this one off. If the car feels wrong when you brake or steer, or you smell fuel, don’t drive it.')] : []), ...items.map(id => {
-    const t = INSIDE_BY_ID.get(id); if (t) return insideCard(t);
+    const t = INSIDE_BY_ID.get(id); if (t) return insideCard(t, id === items[0] && web);
     const i = BY_ID.get(id); if (!i) return '';
     const b = el('button', '', 'Add to my list'), on = () => state.faults.some(f => f.id === i.id);
     const done = () => { b.textContent = 'On your list'; b.disabled = true; }; if (on()) done();
     b.setAttribute('aria-label', `Add ${i.name} to my list`);
     b.onclick = () => { dropExample(); if (!on()) state.faults.push({ id: i.id, result: '' }); about = signature(); draw(); done(); };
-    return el('div', 'hit', el('h3', '', i.name), el('p', '', i.means), el('p', '', el('strong', '', 'What to do: '), i.todo), b);
+    return el('div', 'hit', el('h3', '', i.name), el('p', '', i.means), ...(web && id === items[0] ? [causeList(web)] : []), el('p', '', el('strong', '', 'What to do: '), i.todo), b);
   }));
 }
 $('chat').onsubmit = async e => {
@@ -159,7 +192,7 @@ $('chat').onsubmit = async e => {
   const question = redact($('q').value.trim());
   if (question.length < 2 || waiting) return;
   asked = ''; chatting = true; document.querySelectorAll('[data-ask]').forEach(b => b.setAttribute('aria-pressed', 'false'));
-  const reply = (text, items = [], where = placesOf(items)) => { goTo(where); speak(text); showFound(items); past.push({ who: 'driver', text: question }, { who: 'mechanic', text }); past.splice(0, past.length - 4); $('q').value = ''; $('helper').scrollIntoView({ block: 'start', behavior: 'smooth' }); };
+  const reply = (text, items = [], where = placesOf(items), web = null) => { goTo(where); speak(text); showFound(items, web); past.push({ who: 'driver', text: question }, { who: 'mechanic', text }); past.splice(0, past.length - 4); $('q').value = ''; $('helper').scrollIntoView({ block: 'start', behavior: 'smooth' }); };
   const code = readCodes(question)[0];
   const fixed = fixedAnswer(question, state.faults);
   if (fixed) return reply(fixed, [], placeOfWords(question)); // danger comes first, with no show
@@ -176,8 +209,15 @@ $('chat').onsubmit = async e => {
     if (!r.ok) throw new Error(got.error);
     await new Promise(go => setTimeout(go, Math.max(0, 1800 - (Date.now() - began))));
     const say = got.say || (got.items.length ? 'Here’s the closest match from the NCT list.' : 'I’m not sure about that one. Tell me what you see, hear or feel.');
+    // Then he looks it up, so the driver hears the possible causes before being sent to a mechanic
+    let web = null;
+    if (got.from === 'ai' && got.items.length) {
+      goTo(placesOf(got.items), true); $('says').textContent = `${vary(say, trips)} Hang on, I’ll look up what usually causes it.`;
+      web = await lookUpCauses(got.items[0]);
+    }
+    const searched = web ? 'I looked it up, and the usual causes are below.' : '';
     const end = got.from === 'ai' && (got.items.length || !/\b(garage|mechanic|only know)/i.test(say)) ? VERIFY : '';
-    reply([vary(say, trips), got.ask, end].filter(Boolean).join(' '), got.items, got.items.length ? placesOf(got.items) : guess);
+    reply([vary(say, trips), searched, got.ask, end].filter(Boolean).join(' '), got.items, got.items.length ? placesOf(got.items) : guess, web);
   } catch (err) {
     // The AI is off, busy or out of reach, so use the word search instead
     const inside = searchInside(question), near = inside.length ? inside : search(question).slice(0, 3).map(i => i.id);
@@ -251,6 +291,7 @@ async function draw() {
     if (due.daysToBook < 5) box.className = 'notice warn';
   }
   $('out').value = garageMessage({ faults: state.faults, codes: state.codes, car: $('car').value.trim(), due }) || 'Nothing to ask a garage about. You’re fixing it all yourself.';
+  $('wa').hidden = !state.codes.length && !state.faults.some(f => !f.mine); $('wa').href = `https://wa.me/?text=${encodeURIComponent($('out').value)}`;
   const out = $('out'); out.style.height = 'auto'; out.style.height = `${out.scrollHeight + 4}px`;
   const cards = await Promise.all(state.codes.map(codeCard));
   if (mine === turn) $('codes').replaceChildren(...cards);
@@ -347,6 +388,7 @@ $('copy').onclick = async () => {
   catch { $('out').focus(); $('out').select(); $('copied').textContent = 'Couldn’t copy it for you. The message is selected, so copy it from there.'; }
 };
 if (!navigator.share) { $('share').hidden = true; $('copy').parentElement.className = 'stack'; }
+$('out').addEventListener('input', () => { $('wa').href = `https://wa.me/?text=${encodeURIComponent($('out').value)}`; });
 $('share').onclick = () => navigator.share({ text: $('out').value }).catch(() => {});
 $('clear').onclick = () => { past.length = 0; chatting = false; $('found').hidden = true; synth?.cancel(); state.faults = []; state.codes = []; state.example = false; $('date').value = ''; $('car').value = ''; $('copied').textContent = ''; draw(); scrollTo(0, 0); $('find').focus({ preventScroll: true }); };
 helper(null); mood('hello', 2600);
