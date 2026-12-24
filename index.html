@@ -21,6 +21,19 @@
 <p>See what each fault means, which ones you could fix yourself, and get a message ready to send to garages.</p>
 
 <section aria-label="Your mechanic" id="helper" class="helper">
+<div class="scene">
+<svg class="workshop" viewBox="0 0 1300 260" preserveAspectRatio="xMinYMax meet" aria-hidden="true">
+<g fill="#adb8c0"><path d="M20 22h34v14h-34z"/><path d="M58 40h34v14h-34z"/><path d="M196 30h34v14h-34z"/><path d="M172 60h34v14h-34z"/><path d="M320 24h34v14h-34z"/><path d="M10 96h34v14h-34z"/><path d="M560 30h34v14h-34z"/><path d="M598 48h34v14h-34z"/><path d="M1010 26h34v14h-34z"/><path d="M1048 44h34v14h-34z"/><path d="M1180 60h34v14h-34z"/></g>
+<rect y="206" width="1300" height="54" fill="#8b969e"/><path d="M0 206h1300" stroke="#6d7880" stroke-width="4"/>
+<path d="M0 236h1300" stroke="#ffd21f" stroke-width="7" stroke-dasharray="34 22"/>
+<rect x="8" y="58" width="158" height="96" rx="5" fill="#8f7250"/><rect x="8" y="58" width="158" height="96" rx="5" fill="none" stroke="#6f573b" stroke-width="4"/>
+<g stroke="#3a4249" stroke-width="7" stroke-linecap="round" fill="none"><path d="M26 82v38M44 82v30M146 86v40M128 84v24"/><path d="M20 78q6 8 12 0M38 78q6 8 12 0" stroke-width="5"/><path d="M119 80h18" stroke-width="11"/></g><rect x="140" y="112" width="12" height="28" rx="4" fill="#bf1f26"/><rect x="21" y="106" width="10" height="26" rx="4" fill="#1746a2"/>
+<path d="M88 0v14" stroke="#3a4249" stroke-width="4"/><path d="M60 32q4-18 28-18t28 18z" fill="#14171a"/><path d="M66 32h44l26 30H40z" fill="#ffe98a" opacity=".5"/>
+<g><rect x="214" y="44" width="300" height="162" fill="#d9dfe3" stroke="#6d7880" stroke-width="5"/><path d="M216 68h296M216 92h296M216 116h296M216 140h296M216 164h296M216 188h296" stroke="#b4bec5" stroke-width="4"/><path d="M350 196h28" stroke="#3a4249" stroke-width="6" stroke-linecap="round"/><g class="w-sign"><rect x="300" y="14" width="128" height="26" rx="4" fill="#14171a"/><path d="M313 27h102" stroke="#ffd21f" stroke-width="6" stroke-dasharray="16 9"/></g></g>
+<g><rect x="544" y="96" width="112" height="110" rx="6" fill="#bf1f26"/><path d="M548 122h104M548 148h104M548 174h104" stroke="#8d141a" stroke-width="4"/><path d="M586 110h28M586 136h28M586 162h28M586 190h28" stroke="#f2f4f5" stroke-width="5" stroke-linecap="round"/></g>
+<g class="w-tyres"><rect x="690" y="186" width="62" height="20" rx="8" fill="#2b3136"/><path d="M700 191v10M712 191v10M724 191v10M736 191v10" stroke="#4b545b" stroke-width="3"/><rect x="694" y="166" width="62" height="20" rx="8" fill="#2b3136"/><path d="M704 171v10M716 171v10M728 171v10M740 171v10" stroke="#4b545b" stroke-width="3"/><rect x="690" y="146" width="62" height="20" rx="8" fill="#2b3136"/><path d="M700 151v10M712 151v10M724 151v10M736 151v10" stroke="#4b545b" stroke-width="3"/><rect x="692" y="126" width="62" height="20" rx="8" fill="#2b3136"/><path d="M702 131v10M714 131v10M726 131v10M738 131v10" stroke="#4b545b" stroke-width="3"/>
+</g><g class="w-lift" transform="translate(-146 0)"><path d="M812 206V70M1112 206V70" stroke="#1746a2" stroke-width="16"/><path d="M806 150h312" stroke="#ffd21f" stroke-width="10"/><path d="M836 128q-8-2-8-12V96q0-10 14-13l44-7q26-32 62-33h48q26 2 52 32l54 8q18 4 18 18v16q0 9-9 11z" fill="#f4f6f7" stroke="#14171a" stroke-width="4"/><path d="M900 76q20-20 44-22h26v22zM980 54h16q18 1 38 22h-54z" fill="#cfdbe6" stroke="#14171a" stroke-width="3"/><circle cx="886" cy="130" r="20" fill="#14171a"/><circle cx="886" cy="130" r="10" fill="#c9d0d5"/><circle cx="1060" cy="130" r="20" fill="#14171a"/><circle cx="1060" cy="130" r="10" fill="#c9d0d5"/></g>
+</svg>
 <svg id="mech" class="mech" viewBox="0 0 200 230" aria-hidden="true">
 <ellipse cx="100" cy="222" rx="66" ry="7" fill="#c3c9ce"/>
 <g class="m-body">
@@ -48,6 +61,7 @@
  </g>
 </g></svg>
 <div class="talk"><p id="says" role="status"></p></div>
+</div>
 <div id="found" class="found" hidden></div>
 <form id="chat" class="chat">
   <label class="lab" for="q">Ask me about your car</label>
@@ -128,7 +142,7 @@
 <footer>
 <p>Independent. Not affiliated with or endorsed by NCTS, Applus or the RSA. Your NCT report and ncts.ie come first if anything here differs. Rules and fees checked December 2026.</p>
 <p>Item list from <a href="https://www.irishstatutebook.ie/eli/2023/si/4/made/en/print" rel="noopener">S.I. No. 4 of 2023</a>, explained in our own words. Fault codes from <a href="https://github.com/foerbsnavi/OBDex" rel="noopener">OBDex</a> (CC0). Photo reading by <a href="https://github.com/naptha/tesseract.js" rel="noopener">Tesseract.js</a>. Lettering is <a href="https://github.com/jpt/barlow" rel="noopener">Barlow</a> (OFL).</p>
-<p>Built by Project-Gifted1™</p>
+<p class="made"><img src="img/pg1-mark.png" alt=""><span>Built by <strong>Project-Gifted1™</strong></span></p>
 </footer>
 </div>
 <script src="vendor/ocr/tesseract.min.js" defer></script>
