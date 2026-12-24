@@ -49,7 +49,7 @@ label.lab{display:block;font-weight:600;margin:0 0 6px}
 .top{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
 .top button{min-height:44px;padding:6px 10px;margin:-10px -10px 0 0;border:0;background:none;color:var(--soft);font-weight:400;font-size:.95rem;text-decoration:underline;text-underline-offset:3px}
 .who{font-size:1rem;font-weight:600;margin:2px 0 10px}
-.who.you{color:var(--green)}.who.either{color:var(--amber)}.who.garage{color:var(--blue)}
+.who.you{color:var(--green)}.who.either{color:var(--amber)}.who.workshop{color:var(--blue)}
 .pick{display:grid;grid-template-columns:repeat(3,1fr);border:0;padding:0;margin:14px 0 0}
 .pick legend{font-size:.95rem;color:var(--soft);padding:0;margin-bottom:6px}
 .pick button{min-height:46px;padding:6px 4px;font-size:1rem;border:2px solid var(--ink);border-radius:0}
@@ -85,7 +85,11 @@ footer p{max-width:760px}
 @media print{header,#helper,#add,.car,.pick,.top button,#clear,#copy,#share,details{display:none}}
 
 /* The mechanic */
-.helper{display:grid;grid-template-columns:104px 1fr;gap:14px;align-items:end;margin:18px 0 22px;scroll-margin-top:12px}
+.helper{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;margin:18px 0 22px;scroll-margin-top:12px}
+.scene{position:relative;isolation:isolate;overflow:hidden;display:grid;grid-template-columns:104px minmax(0,1fr);gap:14px;align-items:end;min-height:196px;padding:14px 12px 10px 10px;background:#c3ccd2;border:3px solid var(--ink);border-radius:12px}
+.workshop{position:absolute;z-index:-1;left:0;bottom:0;height:190px;width:950px;max-width:none}
+.scene .talk{align-self:center}
+.w-lift{display:none}
 .mech{width:100%;height:auto;display:block;overflow:visible}
 .mech *{transform-box:view-box}
 .m-body{transform-origin:100px 220px;animation:breathe 4s ease-in-out infinite}
@@ -126,8 +130,8 @@ footer p{max-width:760px}
 button.link{display:inline;border:0;background:none;min-height:0;padding:6px 0;font-size:1rem;color:var(--blue);text-decoration:underline;text-underline-offset:3px}
 .fault,#codes{scroll-margin-top:12px}.fault:focus{outline:none}
 #cal{width:100%}
-@media(min-width:640px){.helper{grid-template-columns:150px 1fr;gap:22px}.pin span{width:38px;height:38px;font-size:1.35rem}}
-@media(min-width:900px){#helper{max-width:none;grid-template-columns:180px minmax(0,640px)}.asks{grid-column:2}.talk p{font-size:1.15rem}.car{max-width:680px}}
+@media(min-width:640px){.scene{grid-template-columns:150px minmax(0,1fr);gap:22px;min-height:250px;padding:20px 20px 14px}.workshop{height:240px;width:1200px}.pin span{width:38px;height:38px;font-size:1.35rem}}
+@media(min-width:900px){#helper{max-width:none;grid-template-columns:minmax(0,1fr)}.scene{grid-template-columns:180px minmax(0,460px);min-height:290px}.workshop{height:276px;width:1380px}.asks,.found,.chat{max-width:680px}.talk p{font-size:1.15rem}.car{max-width:680px}}
 @media(prefers-reduced-motion:reduce){.mech *,.pin span{animation:none!important;transition:none!important}}
 #resTitle:focus{outline:none}
 /* Asking in your own words */
@@ -139,4 +143,9 @@ button.link{display:inline;border:0;background:none;min-height:0;padding:6px 0;f
 .chat .small{margin:10px 0 0}
 button:disabled{opacity:.75}
 #voice{margin-top:10px;min-height:44px;padding:8px 14px;border-color:#79838b}#voice[aria-pressed=true]{background:var(--ink);color:#fff}
-@media(min-width:900px){.found,.chat{grid-column:2}}
+.made{display:flex;align-items:center;gap:14px;margin:22px 0 0;padding:14px 18px;background:var(--ink);color:#fff;border-radius:12px;border:3px solid var(--yellow);font:600 1.2rem/1.2 var(--head)}
+.made img{width:44px;height:44px;object-fit:contain}
+.made strong{display:block;color:var(--yellow);font:700 1.75rem/1.1 var(--head)}
+@media(min-width:640px){.made{width:fit-content;padding-right:32px}}
+@media(max-width:350px){.w-sign{display:none}}
+@media(min-width:900px){.w-lift{display:block}.w-tyres{display:none}}
