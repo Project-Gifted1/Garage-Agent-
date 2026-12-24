@@ -1,0 +1,26 @@
+name: Try the AI (test copy)
+# Puts the test copy up, asks it questions, then takes it down again. The live app isn't touched.
+on:
+  push:
+    branches: [claude/ai-mechanic]
+    paths: ['ai/**', 'data/items.js', 'tools/try-ai.mjs', '.github/workflows/try-ai.yml']
+permissions:
+  contents: read
+concurrency: { group: try-ai, cancel-in-progress: false }
+jobs:
+  try:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm i --no-save --ignore-scripts=false wrangler@4 >/dev/null 2>&1; npx wrangler --version
+      - name: Put the test copy up
+        run: npx wrangler deploy -c ai/wrangler.toml --env test 2>&1 | grep -viE 'account|token'
+      - run: sleep 20; node tools/try-ai.mjs https://garage-agent-ai-test.gnfcw9w5rk.workers.dev @cf/google/gemma-4-26b-a4b-it @cf/qwen/qwen3-30b-a3b-fp8 @cf/meta/llama-3.1-8b-instruct-fp8-fast @cf/mistralai/mistral-small-3.1-24b-instruct
+      - name: Take the test copy down
+        if: always()
+        run: npx wrangler delete -c ai/wrangler.toml --env test --force 2>&1 | grep -viE 'account|token' || true
