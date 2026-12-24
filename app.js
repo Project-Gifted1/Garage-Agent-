@@ -1,4 +1,5 @@
 import { BY_ID, RESULTS, readSheet, readCodes, search, deadlines, nice, sortFaults, garageMessage } from './core.js';
+import { QUESTIONS, groupsOf, greet, answer, calendar } from './helper.js';
 const $ = id => document.getElementById(id);
 // Text only ever goes in as text, so nothing typed or read from a photo can run as code.
 const el = (tag, cls, ...kids) => { const n = document.createElement(tag); if (cls) n.className = cls; n.append(...kids); return n; };
@@ -33,6 +34,7 @@ async function codeCard(code) {
 // Results
 function faultCard(f) {
   const i = BY_ID.get(f.id), card = el('article', `fault ${f.result || ''}`), rm = el('button', '', 'Remove');
+  card.id = 'fault-' + f.id; card.tabIndex = -1;
   rm.setAttribute('aria-label', `Remove ${i.name}`);
   rm.onclick = () => { state.faults = state.faults.filter(x => x.id !== f.id); draw(); };
   const pick = el('fieldset', 'pick', el('legend', '', 'What your report says'));
@@ -53,12 +55,46 @@ function faultCard(f) {
 }
 function number(value, label) { return el('div', 'num', el('b', '', String(value)), el('span', '', label)); }
 
+// The mechanic
+let asked = '', about = '', calm;
+function mood(name, ms = 0) {
+  clearTimeout(calm); $('mech').setAttribute('class', `mech ${name}`);
+  if (ms) calm = setTimeout(() => mood(state.faults.some(f => f.result === 'dangerous') ? 'worried' : ''), ms);
+}
+function speak(text, how) {
+  if ($('says').textContent === text) return;
+  $('says').textContent = text; mood(how || 'talking', Math.min(3500, 900 + text.length * 22));
+}
+function helper(due) {
+  const any = state.faults.length + state.codes.length > 0, view = { ...state, due };
+  // A changed list gets a fresh answer, so an old one can't hide a dangerous fault
+  const now = JSON.stringify([state.faults.map(f => [f.id, f.result]), state.codes]);
+  if (now !== about) { asked = ''; about = now; }
+  speak(asked ? answer(asked, view) : greet(view));
+  $('asks').replaceChildren(...(any ? Object.entries(QUESTIONS) : []).map(([k, q]) => {
+    const b = el('button', '', q); b.setAttribute('aria-pressed', String(asked === k)); b.dataset.ask = k;
+    b.onclick = () => { asked = k; helper(due); document.querySelector(`[data-ask="${k}"]`)?.focus({ preventScroll: true }); $('helper').scrollIntoView({ block: 'nearest', behavior: 'smooth' }); };
+    return b;
+  }));
+}
+// The car drawing: one numbered marker for each area with a fault
+function carMap() {
+  const go = p => () => { const t = p.faults.length ? $('fault-' + p.faults[0].id) : $('codes'); t.scrollIntoView({ block: 'start', behavior: 'smooth' }); t.focus({ preventScroll: true }); };
+  const places = groupsOf(state.faults, state.codes);
+  $('pins').replaceChildren(...places.map((p, n) => { const b = el('button', `pin z${p.g}${p.danger ? ' bad' : ''}`, el('span', '', String(n + 1))); b.setAttribute('aria-label', `${n + 1}: ${p.name}`); b.onclick = go(p); return b; }));
+  $('places').replaceChildren(...places.map(p => { const b = el('button', 'link', p.name), names = [...p.faults.map(f => BY_ID.get(f.id).name), ...(p.g === 8 ? state.codes : [])]; b.onclick = go(p); return el('li', '', b, ` ${names.join(', ')}`); }));
+}
+
 let turn = 0;
 async function draw() {
   const mine = ++turn, any = state.faults.length + state.codes.length > 0;
   $('results').hidden = !any;
+  const due = deadlines($('date').value, today());
+  helper(due);
   if (!any) return;
-  const due = deadlines($('date').value, today()), list = sortFaults(state.faults);
+  carMap();
+  $('cal').hidden = !due || due.daysLeft < 0;
+  const list = sortFaults(state.faults);
   $('resTitle').textContent = state.example ? 'Example faults' : 'Your faults';
   $('danger').hidden = !list.some(f => f.result === 'dangerous');
   $('nums').replaceChildren(
@@ -88,7 +124,7 @@ function add(faults, codes) {
   for (const c of codes) if (!state.codes.includes(c)) state.codes.push(c);
   draw();
 }
-const showResults = () => { $('results').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); $('resTitle').focus({ preventScroll: true }); };
+const showResults = () => { $('helper').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); $('resTitle').focus({ preventScroll: true }); };
 
 // Typing a fault
 $('find').oninput = () => {
@@ -110,6 +146,7 @@ let reading = false;
 async function readPhoto(file) {
   if (!file || reading) return;
   reading = true; say(''); $('busy').hidden = false; $('bar').value = 0; $('busyText').textContent = 'Getting the reader ready…';
+  $('says').textContent = 'Give me a minute while I read that.'; mood('reading');
   let worker, canvas;
   try {
     canvas = await prepare(file).catch(() => { throw new Error('photo'); });
@@ -125,6 +162,7 @@ async function readPhoto(file) {
     say(e && e.message === 'photo' ? 'Couldn’t open that file. Use a photo or screenshot (JPG or PNG).' : 'Couldn’t read the photo on this device. Check your connection and try again, or add the faults yourself below.');
   } finally {
     if (worker) worker.terminate();
+    if ($('says').textContent.startsWith('Give me a minute')) helper(deadlines($('date').value, today()));
     if (canvas) canvas.width = canvas.height = 0;
     $('busy').hidden = true; reading = false;
   }
@@ -143,6 +181,11 @@ $('example').onclick = () => {
   $('date').value = [d.getFullYear(), String(d.getMonth() + 1).padStart(2, '0'), String(d.getDate()).padStart(2, '0')].join('-');
   $('car').value = '2014 Ford Focus 1.6 diesel'; say(''); draw(); showResults();
 };
+$('cal').onclick = () => {
+  const due = deadlines($('date').value, today()); if (!due) return;
+  const a = el('a'), url = URL.createObjectURL(new Blob([calendar(due)], { type: 'text/calendar' }));
+  a.href = url; a.download = 'nct-retest.ics'; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 5000);
+};
 $('date').onchange = draw; $('car').oninput = draw;
 $('copy').onclick = async () => {
   try { await navigator.clipboard.writeText($('out').value); $('copied').textContent = 'Copied. Paste it into a text, WhatsApp or email.'; }
@@ -151,3 +194,4 @@ $('copy').onclick = async () => {
 if (!navigator.share) { $('share').hidden = true; $('copy').parentElement.className = 'stack'; }
 $('share').onclick = () => navigator.share({ text: $('out').value }).catch(() => {});
 $('clear').onclick = () => { state.faults = []; state.codes = []; state.example = false; $('date').value = ''; $('car').value = ''; $('copied').textContent = ''; draw(); scrollTo(0, 0); $('find').focus({ preventScroll: true }); };
+helper(null); mood('hello', 2600);

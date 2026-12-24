@@ -8,6 +8,7 @@
 
 ## Files
 - `index.html`, `style.css`, `app.js`: the page
+- `helper.js`: the mechanic's answers, from the list and the NCT rules (no AI service)
 - `core.js`: reads the report text, works out dates, writes the message
 - `data/items.js`: the 116 NCT items in our own words, numbered as in S.I. No. 4 of 2023
 - `data/codes-*.json`: fault codes, built from OBDex (CC0) with `tools/build-codes.py`
