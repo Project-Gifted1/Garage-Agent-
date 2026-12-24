@@ -20,8 +20,6 @@ new_sqlite_classes = ["Meter"]
 
 [vars]
 AI_ON = "true"
-# Live search needs the SEARCH_KEY secret too. Set to "false" to switch it off.
-SEARCH_ON = "true"
 MODEL = "@cf/google/gemma-4-26b-a4b-it"
 
 # A separate copy for trying questions before anything goes live
@@ -35,6 +33,5 @@ name = "METER"
 class_name = "Meter"
 [env.test.vars]
 AI_ON = "true"
-SEARCH_ON = "true"
 TEST = "true"
 MODEL = "@cf/google/gemma-4-26b-a4b-it"

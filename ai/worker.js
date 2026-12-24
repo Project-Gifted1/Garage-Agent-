@@ -1,14 +1,13 @@
 // The AI behind the mechanic. It works out what a driver means and names the matching NCT items.
-// Our own written guide supplies the facts. Nothing about a driver is logged or stored. We keep daily counts, and search results for a week.
+// Our own written guide supplies the facts. Nothing is logged or stored except a daily count.
 import { ITEMS } from '../data/items.js';
 import { INSIDE } from '../data/inside.js';
 import { fixedAnswer, aboutAnswer, redact, allowed } from './rules.js';
 const IDS = new Map(ITEMS.map(i => [i.id, i]));
-import { wordsFor, searchWeb, causePrompt, readCauses } from './look.js';
 const INSIDE_IDS = new Set(INSIDE.map(t => t.id));
 const RESULT = new Set(['minor', 'major', 'dangerous']);
 const SITE = 'https://project-gifted1.github.io';
-const DAILY = 400, PER_MINUTE = 8, PER_DAY = 40, SEARCHES_DAY = 60, SEARCHES_MONTH = 900, KEEP_DAYS = 7; // keeps the whole day inside the free allowance
+const DAILY = 400, PER_MINUTE = 8, PER_DAY = 40; // keeps the whole day inside the free allowance
 
 const TRY = new Set(['@cf/google/gemma-4-26b-a4b-it', '@cf/meta/llama-3.1-8b-instruct-fp8-fast']); // tried 24 Dec 2026: 19 of 20 and 12 of 17 right
 
@@ -55,7 +54,6 @@ function mend(t) {
   const say = t.match(/"say"\s*:\s*"([^"\\]*)"/), items = t.match(/"items"\s*:\s*\[([^\]]*)\]/);
   return say ? { say: say[1], items: items ? [...items[1].matchAll(/"([^"]+)"/g)].map(x => x[1]) : [] } : null;
 }
-const textOf = out => typeof out === 'string' ? out : typeof out?.response === 'object' && out.response ? JSON.stringify(out.response) : out?.response ?? out?.choices?.[0]?.message?.content ?? '';
 export function parse(out) {
   const text = typeof out === 'string' ? out : out?.response ?? out?.choices?.[0]?.message?.content ?? '';
   let o = text;
@@ -81,19 +79,17 @@ export function readRequest(b) {
 }
 
 // The one place that talks to an AI provider, so it can be swapped.
-async function think(env, messages, model, max_tokens = 220) {
+async function think(env, messages, model) {
   return Promise.race([
-    env.AI.run(model, { messages, max_tokens, temperature: 0.2, chat_template_kwargs: { enable_thinking: false } }),
+    env.AI.run(model, { messages, max_tokens: 220, temperature: 0.2, chat_template_kwargs: { enable_thinking: false } }),
     new Promise((_, no) => setTimeout(() => no(new Error('slow')), 15000))]);
 }
 
 // One counter for everyone. Visitor counts stay in memory and are never written down.
 export class Meter {
-  constructor(ctx, env) { this.testing = env?.TEST === 'true'; this.sql = ctx.storage.sql; this.sql.exec('CREATE TABLE IF NOT EXISTS used (day TEXT PRIMARY KEY, n INTEGER NOT NULL)'); this.sql.exec('CREATE TABLE IF NOT EXISTS looked (id TEXT PRIMARY KEY, at INTEGER NOT NULL, body TEXT NOT NULL)'); this.sql.exec('CREATE TABLE IF NOT EXISTS searches (day TEXT PRIMARY KEY, n INTEGER NOT NULL)'); this.people = new Map(); this.day = ''; }
+  constructor(ctx, env) { this.testing = env?.TEST === 'true'; this.sql = ctx.storage.sql; this.sql.exec('CREATE TABLE IF NOT EXISTS used (day TEXT PRIMARY KEY, n INTEGER NOT NULL)'); this.people = new Map(); this.day = ''; }
   async fetch(request) {
-    const at = new URL(request.url);
-    if (at.pathname === '/look') return this.look(at.searchParams.get('id'), request);
-    const who = at.searchParams.get('who') || '', now = Date.now(), day = new Date(now).toISOString().slice(0, 10);
+    const who = new URL(request.url).searchParams.get('who') || '', now = Date.now(), day = new Date(now).toISOString().slice(0, 10);
     if (day !== this.day) { this.day = day; this.people.clear(); this.sql.exec('DELETE FROM used WHERE day <> ?', day); }
     const p = this.people.get(who) || { total: 0, recent: [] };
     p.recent = p.recent.filter(t => now - t < 60000);
@@ -104,37 +100,6 @@ export class Meter {
     p.total++; p.recent.push(now); this.people.set(who, p);
     return Response.json({ ok: true });
   }
-  // Search results are kept for a week, so the same fault isn't searched twice. They hold no driver details.
-  async look(id, request) {
-    const now = Date.now(), day = new Date(now).toISOString().slice(0, 10);
-    if (request.method === 'PUT') { this.sql.exec('INSERT INTO looked (id, at, body) VALUES (?, ?, ?) ON CONFLICT(id) DO UPDATE SET at = excluded.at, body = excluded.body', id, now, await request.text()); return Response.json({ ok: true }); }
-    const had = this.sql.exec('SELECT at, body FROM looked WHERE id = ?', id).toArray()[0];
-    if (had && now - had.at < KEEP_DAYS * 864e5) return Response.json({ ok: true, body: JSON.parse(had.body) });
-    this.sql.exec('DELETE FROM searches WHERE day < ?', day.slice(0, 7));
-    const month = this.sql.exec('SELECT COALESCE(SUM(n), 0) AS n FROM searches').toArray()[0].n, today = this.sql.exec('SELECT n FROM searches WHERE day = ?', day).toArray()[0]?.n || 0;
-    if (month >= SEARCHES_MONTH || today >= SEARCHES_DAY) return Response.json({ ok: false });
-    this.sql.exec('INSERT INTO searches (day, n) VALUES (?, 1) ON CONFLICT(day) DO UPDATE SET n = n + 1', day);
-    return Response.json({ ok: true });
-  }
-}
-
-// What usually causes a fault, from the web. Any problem at all and the page falls back to our own guide.
-const NONE = { from: 'guide' };
-async function lookUp(env, raw) {
-  const id = String(raw?.id || ''), words = wordsFor(id);
-  if (!words || env.AI_ON !== 'true' || env.SEARCH_ON !== 'true' || !env.AI || !env.METER || (!env.SEARCH_KEY && env.TEST !== 'true')) return NONE;
-  try {
-    const meter = env.METER.get(env.METER.idFromName('all')), where = 'https://meter/look?id=' + encodeURIComponent(id);
-    const gate = await (await meter.fetch(where)).json();
-    if (gate.body) return gate.body;
-    if (!gate.ok) return NONE;
-    const found = await searchWeb(env, words);
-    const name = IDS.get(id)?.name || INSIDE.find(t => t.id === id).name;
-    const out = found.length ? readCauses(textOf(await think(env, causePrompt(name, found), env.MODEL, 260)), found) : null;
-    const body = out ? { from: 'web', ...out } : NONE;
-    await meter.fetch(where, { method: 'PUT', body: JSON.stringify(body) });
-    return body;
-  } catch (e) { return env.TEST === 'true' ? { ...NONE, detail: String(e).slice(0, 200) } : NONE; }
 }
 
 export default {
@@ -143,13 +108,12 @@ export default {
     const headers = { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', Vary: 'Origin', ...(origin === SITE ? { 'Access-Control-Allow-Origin': SITE } : {}) };
     const reply = (body, status = 200) => new Response(JSON.stringify(body), { status, headers });
     if (url.pathname === '/' && request.method === 'GET') return reply({ status: env.AI_ON === 'true' ? 'on' : 'off' });
-    if (url.pathname !== '/ask' && url.pathname !== '/look') return reply({ error: 'not_found' }, 404);
+    if (url.pathname !== '/ask') return reply({ error: 'not_found' }, 404);
     if (origin !== SITE) return reply({ error: 'not_allowed' }, 403);
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: { ...headers, 'Access-Control-Allow-Methods': 'POST', 'Access-Control-Allow-Headers': 'Content-Type', 'Access-Control-Max-Age': '86400' } });
     if (request.method !== 'POST') return reply({ error: 'method_not_allowed' }, 405);
     if (Number(request.headers.get('Content-Length') || 0) > 6000) return reply({ error: 'too_long' }, 413);
     let raw; try { raw = await request.text(); if (raw.length > 6000) return reply({ error: 'too_long' }, 413); raw = JSON.parse(raw); } catch { return reply({ error: 'bad_request' }, 400); }
-    if (url.pathname === '/look') return reply(await lookUp(env, raw));
     const ask = readRequest(raw);
     if (!ask) return reply({ error: 'bad_request' }, 400);
     const fixed = fixedAnswer(ask.question, ask.faults) || aboutAnswer(ask.question);

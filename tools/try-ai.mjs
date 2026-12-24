@@ -27,8 +27,3 @@ for (const model of models.length ? models : [undefined]) {
   }
   console.log(`TRY SCORE ${model}: ${hit}/${of} right, ${blank} blocked by our checks, ${fail} errors, ${Math.round(ms / ASK.length)}ms average`);
 }
-// The live search, for a spread of faults
-for (const id of ['1.1.13', '5.2.3', '5.3.1', '6.1.2', '8.4.1', '8.2.1', '3.6', '1.4.2', '2.4', 'aircon', 'heater', 'windows', 'flat', 'nostart', '6.2.6', '1.1.13']) {
-  const t = Date.now(), r = await fetch(`${base}/look`, { method: 'POST', headers: { Origin: 'https://project-gifted1.github.io', 'Content-Type': 'application/json' }, body: JSON.stringify({ id }) }).then(x => x.json()).catch(e => ({ detail: String(e) }));
-  console.log(`LOOK ${id} ${Date.now() - t}ms ${r.from} | ${(r.causes || []).join(' / ')} | ${(r.sources || []).map(s => s.site + ' ' + s.url).join(' , ')} ${r.detail || ''}`); await sleep(1500);
-}

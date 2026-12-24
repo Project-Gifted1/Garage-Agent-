@@ -1,6 +1,7 @@
 import { BY_ID, RESULTS, readSheet, readCodes, search, deadlines, nice, sortFaults, garageMessage } from './core.js';
 import { fixedAnswer, redact, aboutAnswer, VERIFY } from './ai/rules.js';
 import { INSIDE_BY_ID, searchInside, webSearch } from './data/inside.js';
+import { CAUSES } from './data/causes.js';
 import { placesOf, placeOfWords, lineFor, vary } from './places.js';
 import { QUESTIONS, groupsOf, greet, answer, calendar } from './helper.js';
 const $ = id => document.getElementById(id);
@@ -47,7 +48,7 @@ function faultCard(f) {
     b.onclick = () => { f.result = f.result === r ? '' : r; draw(); document.querySelector(`[data-key="${f.id + r}"]`)?.focus(); };
     pick.append(b);
   }
-  card.append(el('div', 'top', el('h3', '', i.name), rm), el('p', `who ${i.who}`, f.note ? `${WHO[i.who]} · ${f.note[0].toUpperCase()}${f.note.slice(1)}` : WHO[i.who]), el('p', '', i.means), el('p', '', el('strong', '', 'What to do: '), i.todo), pick);
+  card.append(el('div', 'top', el('h3', '', i.name), rm), el('p', `who ${i.who}`, f.note ? `${WHO[i.who]} · ${f.note[0].toUpperCase()}${f.note.slice(1)}` : WHO[i.who]), el('p', '', i.means), el('p', '', el('strong', '', 'What to do: '), i.todo), ...causeList(f.id), pick);
   if (i.who !== 'garage') {
     const box = el('input'), row = el('label', 'mine', box, 'I’ll fix this one myself');
     box.type = 'checkbox'; box.checked = !!f.mine; box.dataset.key = f.id + 'mine';
@@ -155,36 +156,31 @@ function goTo(place, searching = false, stay = false) {
 // Questions typed in the driver's own words
 const AI = 'https://garage-agent-ai.gnfcw9w5rk.workers.dev/ask';
 const past = []; let waiting = false;
-// Looks up the usual causes on motoring sites. Returns null when search is off, busy or slow.
-async function lookUpCauses(id) {
-  try {
-    const r = await fetch(AI.replace(/ask$/, 'look'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'omit', signal: AbortSignal.timeout(14000), body: JSON.stringify({ id }) });
-    const got = await r.json(); return r.ok && got.from === 'web' && got.causes?.length ? got : null;
-  } catch { return null; }
+// His notes on what usually causes a fault, with links to where we read it
+function causeList(id) {
+  const got = CAUSES.get(id); if (!got) return [];
+  const from = el('p', 'small soft', got.causes.length ? 'From our notes. Read more on ' : 'Read more on ');
+  got.sources.forEach((s, n) => { const a = el('a', '', s.site); a.href = s.url; a.target = '_blank'; a.rel = 'noopener noreferrer'; from.append(...(n ? [' and '] : []), a); });
+  return got.causes.length ? [el('div', 'causes', el('p', '', el('strong', '', 'What usually causes it:')), el('ol', '', ...got.causes.map(c => el('li', '', c))), from)] : [from];
 }
-function causeList(got) {
-  const links = got.sources.filter(s => /^https:\/\//.test(s.url)).map(s => { const a = el('a', '', s.site); a.href = s.url; a.target = '_blank'; a.rel = 'noopener noreferrer'; return a; });
-  const from = el('p', 'small soft', 'Found on '); links.forEach((a, n) => from.append(...(n ? [n === links.length - 1 ? ' and ' : ', '] : []), a));
-  return el('div', 'causes', el('p', '', el('strong', '', 'What usually causes it:')), el('ol', '', ...got.causes.map(c => el('li', '', c))), from);
-}
-function insideCard(t, web) {
+function insideCard(t) {
   const look = el('a', 'btn', 'Look it up online'); look.href = webSearch(t); look.target = '_blank'; look.rel = 'noopener noreferrer';
   look.setAttribute('aria-label', `Look up ${t.name.toLowerCase()} online, opens DuckDuckGo in a new tab`);
   const line = (label, text) => el('p', '', el('strong', '', `${label}: `), text);
-  return el('div', 'hit', el('h3', '', t.name), line('What it could be', t.could), ...(web ? [causeList(web)] : []), line('Check first', t.check), line('Who to ask', t.who), look,
+  return el('div', 'hit', el('h3', '', t.name), line('What it could be', t.could), line('Check first', t.check), line('Who to ask', t.who), ...causeList(t.id), look,
     el('p', 'small guide', 'This is a guide, not a diagnosis. Get a professional mechanic to inspect the car before you pay for parts.'));
 }
-function showFound(items, web) {
+function showFound(items) {
   const box = $('found'); box.hidden = !items.length;
   const serious = items.some(id => /^(1|2|5)\.|^6\.1\.[13]$/.test(id));
   box.replaceChildren(...(serious ? [el('p', 'notice warn', 'Don’t put this one off. If the car feels wrong when you brake or steer, or you smell fuel, don’t drive it.')] : []), ...items.map(id => {
-    const t = INSIDE_BY_ID.get(id); if (t) return insideCard(t, id === items[0] && web);
+    const t = INSIDE_BY_ID.get(id); if (t) return insideCard(t);
     const i = BY_ID.get(id); if (!i) return '';
     const b = el('button', '', 'Add to my list'), on = () => state.faults.some(f => f.id === i.id);
     const done = () => { b.textContent = 'On your list'; b.disabled = true; }; if (on()) done();
     b.setAttribute('aria-label', `Add ${i.name} to my list`);
     b.onclick = () => { dropExample(); if (!on()) state.faults.push({ id: i.id, result: '' }); about = signature(); draw(); done(); };
-    return el('div', 'hit', el('h3', '', i.name), el('p', '', i.means), ...(web && id === items[0] ? [causeList(web)] : []), el('p', '', el('strong', '', 'What to do: '), i.todo), b);
+    return el('div', 'hit', el('h3', '', i.name), el('p', '', i.means), ...causeList(id), el('p', '', el('strong', '', 'What to do: '), i.todo), b);
   }));
 }
 $('chat').onsubmit = async e => {
@@ -192,7 +188,7 @@ $('chat').onsubmit = async e => {
   const question = redact($('q').value.trim());
   if (question.length < 2 || waiting) return;
   asked = ''; chatting = true; document.querySelectorAll('[data-ask]').forEach(b => b.setAttribute('aria-pressed', 'false'));
-  const reply = (text, items = [], where = placesOf(items), web = null) => { goTo(where); speak(text); showFound(items, web); past.push({ who: 'driver', text: question }, { who: 'mechanic', text }); past.splice(0, past.length - 4); $('q').value = ''; $('helper').scrollIntoView({ block: 'start', behavior: 'smooth' }); };
+  const reply = (text, items = [], where = placesOf(items)) => { goTo(where); speak(text); showFound(items); past.push({ who: 'driver', text: question }, { who: 'mechanic', text }); past.splice(0, past.length - 4); $('q').value = ''; $('helper').scrollIntoView({ block: 'start', behavior: 'smooth' }); };
   const code = readCodes(question)[0];
   const fixed = fixedAnswer(question, state.faults);
   if (fixed) return reply(fixed, [], placeOfWords(question)); // danger comes first, with no show
@@ -209,15 +205,10 @@ $('chat').onsubmit = async e => {
     if (!r.ok) throw new Error(got.error);
     await new Promise(go => setTimeout(go, Math.max(0, 1800 - (Date.now() - began))));
     const say = got.say || (got.items.length ? 'Here’s the closest match from the NCT list.' : 'I’m not sure about that one. Tell me what you see, hear or feel.');
-    // Then he looks it up, so the driver hears the possible causes before being sent to a mechanic
-    let web = null;
-    if (got.from === 'ai' && got.items.length) {
-      goTo(placesOf(got.items), true); $('says').textContent = `${vary(say, trips)} Hang on, I’ll look up what usually causes it.`;
-      web = await lookUpCauses(got.items[0]);
-    }
-    const searched = web ? 'I looked it up, and the usual causes are below.' : '';
+    // The usual causes come before he sends anyone to a mechanic
+    const searched = got.items.some(id => CAUSES.get(id)?.causes.length || INSIDE_BY_ID.has(id)) ? 'I went through my notes, and the usual causes are below.' : '';
     const end = got.from === 'ai' && (got.items.length || !/\b(garage|mechanic|only know)/i.test(say)) ? VERIFY : '';
-    reply([vary(say, trips), searched, got.ask, end].filter(Boolean).join(' '), got.items, got.items.length ? placesOf(got.items) : guess, web);
+    reply([vary(say, trips), searched, got.ask, end].filter(Boolean).join(' '), got.items, got.items.length ? placesOf(got.items) : guess);
   } catch (err) {
     // The AI is off, busy or out of reach, so use the word search instead
     const inside = searchInside(question), near = inside.length ? inside : search(question).slice(0, 3).map(i => i.id);
