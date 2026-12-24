@@ -22,6 +22,12 @@ jobs:
         run: |
           set -o pipefail
           npx wrangler deploy -c ai/wrangler.toml --env test 2>&1 | grep -viE "account|token"
+      - name: Pass on the search key, if there is one
+        env:
+          SEARCH_KEY: ${{ secrets.SEARCH_KEY }}
+        run: |
+          if [ -z "$SEARCH_KEY" ]; then echo "No search key yet"; exit 0; fi
+          printf %s "$SEARCH_KEY" | npx wrangler secret put SEARCH_KEY -c ai/wrangler.toml --env test 2>&1 | grep -viE 'account|token'
       - run: sleep 75; node tools/try-ai.mjs https://garage-agent-ai-test.gnfcw9w5rk.workers.dev
       - name: Take the test copy down
         if: always()

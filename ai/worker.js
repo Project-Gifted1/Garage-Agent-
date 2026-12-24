@@ -50,11 +50,16 @@ export function buildMessages({ question, faults, codes, history }) {
     { role: 'user', content: `${list.length ? `On my NCT report: ${list.join('; ')}\n` : ''}Question: ${question}` }];
 }
 
+// The AI sometimes drops a quote mark. Keep the parts that can still be read.
+function mend(t) {
+  const say = t.match(/"say"\s*:\s*"([^"\\]*)"/), items = t.match(/"items"\s*:\s*\[([^\]]*)\]/);
+  return say ? { say: say[1], items: items ? [...items[1].matchAll(/"([^"]+)"/g)].map(x => x[1]) : [] } : null;
+}
 const textOf = out => typeof out === 'string' ? out : typeof out?.response === 'object' && out.response ? JSON.stringify(out.response) : out?.response ?? out?.choices?.[0]?.message?.content ?? '';
 export function parse(out) {
   const text = typeof out === 'string' ? out : out?.response ?? out?.choices?.[0]?.message?.content ?? '';
   let o = text;
-  if (typeof text === 'string') { const m = text.replace(/<think>[\s\S]*?<\/think>/g, '').match(/\{[\s\S]*\}/); if (!m) return null; try { o = JSON.parse(m[0]); } catch { return null; } }
+  if (typeof text === 'string') { const m = text.replace(/<think>[\s\S]*?<\/think>/g, '').match(/\{[\s\S]*\}/); if (!m) return null; try { o = JSON.parse(m[0]); } catch { o = mend(m[0]); } }
   if (!o || typeof o !== 'object') return null;
   const items = [...new Set((Array.isArray(o.items) ? o.items : []).map(x => String(x).trim().split(' ')[0]).filter(x => IDS.has(x) || INSIDE_IDS.has(x)))].slice(0, 3);
   const clean = s => typeof s === 'string' ? s.replace(/\s+/g, ' ').trim() : '';
