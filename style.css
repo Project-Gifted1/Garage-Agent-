@@ -130,3 +130,13 @@ button.link{display:inline;border:0;background:none;min-height:0;padding:6px 0;f
 @media(min-width:900px){#helper{max-width:none;grid-template-columns:180px minmax(0,640px)}.asks{grid-column:2}.talk p{font-size:1.15rem}.car{max-width:680px}}
 @media(prefers-reduced-motion:reduce){.mech *,.pin span{animation:none!important;transition:none!important}}
 #resTitle:focus{outline:none}
+/* Asking in your own words */
+.found,.chat{grid-column:1/-1;min-width:0}
+.found{display:grid;gap:10px}
+.hit{background:#fff;border:2px solid var(--line);border-radius:10px;padding:14px}
+.hit p{margin:6px 0 0}.hit button{margin-top:12px;min-height:44px;padding:8px 14px}.hit button:disabled{border-color:var(--line);color:var(--soft);cursor:default}
+.chat .row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
+.chat .small{margin:10px 0 0}
+button:disabled{opacity:.75}
+#voice{margin-top:10px;min-height:44px;padding:8px 14px;border-color:#79838b}#voice[aria-pressed=true]{background:var(--ink);color:#fff}
+@media(min-width:900px){.found,.chat{grid-column:2}}

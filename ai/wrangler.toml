@@ -1,0 +1,37 @@
+name = "garage-agent-ai"
+main = "worker.js"
+compatibility_date = "2026-06-01"
+workers_dev = true
+preview_urls = false
+
+[observability]
+enabled = false
+
+[ai]
+binding = "AI"
+
+[[durable_objects.bindings]]
+name = "METER"
+class_name = "Meter"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Meter"]
+
+[vars]
+AI_ON = "true"
+MODEL = "@cf/google/gemma-4-26b-a4b-it"
+
+# A separate copy for trying questions before anything goes live
+[env.test]
+name = "garage-agent-ai-test"
+workers_dev = true
+[env.test.ai]
+binding = "AI"
+[[env.test.durable_objects.bindings]]
+name = "METER"
+class_name = "Meter"
+[env.test.vars]
+AI_ON = "true"
+TEST = "true"
+MODEL = "@cf/google/gemma-4-26b-a4b-it"
