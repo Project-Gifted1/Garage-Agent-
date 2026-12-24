@@ -1,9 +1,11 @@
 // The thinking part of Garage Agent. No page code here, so it can be tested on its own.
 import { ITEMS } from './data/items.js';
+import { readWords, worse } from './sheet.js';
 export { ITEMS };
 export const BY_ID = new Map(ITEMS.map(i => [i.id, i]));
 export const GROUPS = { 0: 'Plates and identity', 1: 'Brakes', 2: 'Steering', 3: 'Glass and mirrors', 4: 'Lights and electrics', 5: 'Wheels, tyres and suspension', 6: 'Body and underneath', 7: 'Seat belts and safety', 8: 'Exhaust and leaks' };
 export const RESULTS = ['dangerous', 'major', 'minor'];
+export const LABEL = { dangerous: 'dangerous', major: 'major', minor: 'advisory' };
 
 const DULL = new Set(['and', 'the', 'condition', 'operation', 'compliance', 'general', 'system', 'systems', 'complete']);
 const score = (item, line) => new Set(item.words.split(/[\s-]+/).filter(w => w.length > 2 && !DULL.has(w) && line.includes(w))).size;
@@ -33,14 +35,18 @@ export function readCodes(text) {
 // Returns only item numbers, results and fault codes. Names, reg and VIN are never kept.
 export function readSheet(text) {
   const found = new Map();
+  const keep = (id, result, note = '') => {
+    const had = found.get(id) || { id, result: '', places: [] };
+    had.result = worse(had.result, result);
+    if (note && !had.places.includes(note)) had.places.push(note);
+    found.set(id, had);
+  };
+  for (const f of readWords(text)) keep(f.id, f.result, f.note);
   for (const line of text.split(/\r?\n/)) {
     const item = itemOnLine(line);
-    if (!item) continue;
-    const r = RESULTS.find(x => line.toLowerCase().includes(x)) || '';
-    const had = found.get(item.id);
-    if (!had || (r && (!had.result || RESULTS.indexOf(r) < RESULTS.indexOf(had.result)))) found.set(item.id, { id: item.id, result: r });
+    if (item && !found.has(item.id)) keep(item.id, RESULTS.find(x => line.toLowerCase().includes(x)) || '');
   }
-  return { faults: [...found.values()], codes: readCodes(text) };
+  return { faults: [...found.values()].map(({ id, result, places }) => ({ id, result, ...(places.length ? { note: places.join(', ') } : {}) })), codes: readCodes(text) };
 }
 
 // Everyday faults come first when several match.
@@ -74,7 +80,7 @@ export function garageMessage({ faults, codes = [], car = '', due = null }) {
   faults = faults.filter(f => !f.mine);
   const lines = sortFaults(faults).map(f => {
     const i = BY_ID.get(f.id);
-    return `- ${i.name} (NCT item ${i.id}${f.result ? ', ' + f.result : ''})${f.note ? ': ' + f.note : ''}`;
+    return `- ${i.name}${f.note ? `, ${f.note}` : ''}${f.result ? ` (${LABEL[f.result]})` : ''}`;
   });
   if (!lines.length && !codes.length) return '';
   const danger = faults.some(f => f.result === 'dangerous');

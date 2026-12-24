@@ -13,7 +13,7 @@ header img{width:40px;height:40px;object-fit:contain}
 .brand{font:700 1.45rem/1.05 var(--head)}
 .brand small{display:block;font:400 .88rem/1.3 Barlow,sans-serif;color:#c9d0d5}
 h1{display:flex;margin:26px 0 16px;background:#fff;border:3px solid var(--ink);border-radius:10px;overflow:hidden;font:700 clamp(1.9rem,10.2vw,3.6rem)/1 var(--head);letter-spacing:.01em}
-h1::before{content:"PG1";display:flex;align-items:flex-end;justify-content:center;flex:none;width:2.1em;padding-bottom:.35em;background:var(--blue);color:#fff;font-size:.44em;letter-spacing:0}
+h1::before{content:"NCT";display:flex;align-items:flex-end;justify-content:center;flex:none;width:2.1em;padding-bottom:.35em;background:var(--blue);color:#fff;font-size:.44em;letter-spacing:0}
 h1 span{flex:1;padding:.24em .2em .28em;text-align:center;white-space:nowrap}
 h2{font:700 1.75rem/1.1 var(--head);margin:36px 0 12px}
 h3{font:700 1.4rem/1.15 var(--head);margin:0}

@@ -13,6 +13,42 @@ test('reads faults and results', () => {
   assert.deepEqual(readSheet('5.2.3 Tyres  Tread below limit  Major  N/S/F\n4.7.1 Rear Registration Plate Lamp Minor').faults, [{ id: '5.2.3', result: 'major' }, { id: '4.7.1', result: 'minor' }]);
 });
 test('keeps the most serious result for a repeated item', () => assert.equal(readSheet('5.2.3 Tyres Minor\n5.2.3 Tyres Dangerous').faults[0].result, 'dangerous'));
+// Laid out like a real 2025 report, with made-up faults
+const REAL = `Service Brake Front 2.410 kN 1.620 kN 33 % Imbalance Above 30 % MAJOR
+Parking Brake 1.610 kN 1.110 kN 31 % Parking Imbalance Above 50 % PASS
+Performance 25 % Performance less than 16 % PASS
+Exhaust Emissions Failing Limits Result
+Low Idle Engine/Oil Temperature 87 C
+CO 0.13 vol% Above 0.30 % PASS
+Lambda 1.00 Not between 0.97 and 1.03 PASS
+CO 0.26 vol% Above 0.20 % MAJOR
+Lights Nearside Offside Result
+Dip Beam PASS PASS PASS
+Fog Light N/A N/A
+Visual Defects
+Item Description Reason Location
+Side Lamps Not Working Offside MAJOR
+Transmission CV boot Frayed/Cut NearsideFront, Outer MAJOR
+Registration Plate Lamps Registration Plate Lamps Not working or faulty (up to 50%) ADVISORY
+Steering Linkage Rack/Pinion Condition Play Offside Front DANGEROUS
+Brake Lines/Hoses Advanced corrosion Offside Rear MAJOR
+Front Suspension Ball Joint Excessive play Nearside Front MAJOR
+OBD Faults
+Item Code Description Location Type
+P0420 Catalyst efficiency Engine MAJOR
+BookingID: 12345678 Page Number 1 of 1`;
+test('reads a real report layout, which has words and no item numbers', () => {
+  const { faults, codes } = readSheet(REAL), got = Object.fromEntries(faults.map(f => [f.id, [f.result, f.note]]));
+  assert.deepEqual(got, { '1.2.1': ['major', 'front'], '8.2.1': ['major', undefined], '4.2.1': ['major', 'offside'], '6.1.7': ['major', 'nearside front'], '4.7.1': ['minor', undefined], '2.1.1': ['dangerous', 'offside front'], '1.1.11': ['major', 'offside rear'], '5.3.4': ['major', 'nearside front'] });
+  assert.deepEqual(codes, ['P0420']);
+  assert.match(garageMessage({ faults, codes }), /- Brake pipes, offside rear \(major\)/);
+});
+test('failed readings are found without the headings', () => {
+  const got = t => readSheet(t).faults.map(f => f.id);
+  assert.deepEqual(got('Front Axle -16 m/km Outside -14 to +14 m/km MAJOR'), ['2.4']); assert.deepEqual(got('Front Axle 34 mm 19 mm 44 % Above 30 % MAJOR'), ['5.3.2']);
+  assert.deepEqual(got('Performance 12% Less than 16 % MAJOR'), ['1.4.2']); assert.deepEqual(got('Performance 48% Less than 58 % MAJOR'), ['1.2.2']); assert.deepEqual(got('Dip Beam FAIL PASS MAJOR'), ['4.1.2']); assert.deepEqual(got('CO 0.26 vol% Above 0.20 % MAJOR'), ['8.2.1']);
+});
+test('a report with no faults gives none', () => assert.deepEqual(ids('NCT Report Fuel Type Petrol\nOwner Mary Major\nSide Slip Front 2 m/km Outside -14 to +14 PASS\nSuspension Front 34 mm 32 mm 6 % Imbalance above 30 % PASS\nVisual Defects\nItem Description Reason Location\nOBD Faults\nBookingID: 1'), []));
 test('test readings are not mistaken for faults', () => assert.deepEqual(ids('Sideslip Front 2.3\n3.4 m/km\n1.6\nLambda 1.03 0.97\n24.12.2026 10:15\nBrake effort 2.41 kN\n3.3 % vol'), []));
 test('copes with misread dots', () => {
   assert.deepEqual(ids('5,2,3 Tyres\n1.1. 13 Brake linings and pads\n523 Tyres'), ['5.2.3', '1.1.13']);
@@ -28,7 +64,7 @@ test('deadlines', () => {
 });
 test('garage message', () => {
   const m = garageMessage({ faults: [{ id: '5.2.3', result: 'dangerous' }], codes: ['P0420'], car: 'Focus' });
-  assert.match(m, /Tyres \(NCT item 5\.2\.3, dangerous\)/); assert.match(m, /can’t drive it/); assert.match(m, /P0420/);
+  assert.match(m, /Tyres \(dangerous\)/); assert.match(m, /can’t drive it/); assert.match(m, /P0420/);
 });
 test('jobs you do yourself stay out of the message', () => {
   const m = garageMessage({ faults: [{ id: '4.7.1', result: 'minor', mine: true }, { id: '5.2.3', result: 'major' }] });
