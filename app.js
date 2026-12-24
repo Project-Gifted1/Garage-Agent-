@@ -58,25 +58,40 @@ function number(value, label) { return el('div', 'num', el('b', '', String(value
 
 // His voice: the one built into this phone or laptop. Only voices that run on the device are used.
 const synth = window.speechSynthesis;
-let reading_aloud = false, voice = null;
+let reading_aloud = false, voices = [], at = 0;
+// He's a man, so men's voices come first. Chrome on Android only lists languages and hides who is
+// speaking, so any voice we can't place is spoken lower instead.
+const MALE = /\b(male|daniel|arthur|rishi|george|ryan|thomas|oliver|gordon|aaron|guy|david|mark|james|william|liam|connor|alex|fred|reed|rocko|eddy)\b|-x-(rjs|gbb|gbd|iol|iom|tpd|aub|aud)\b/i;
 function pickVoice() {
-  const all = synth ? synth.getVoices().filter(v => v.localService && /^en/i.test(v.lang)) : [];
-  const like = v => (/^en[-_]IE/i.test(v.lang) ? 4 : /^en[-_]GB/i.test(v.lang) ? 3 : 1) + (/male|daniel|arthur|rishi|george|ryan/i.test(v.name) && !/female/i.test(v.name) ? .5 : 0);
-  voice = all.sort((a, b) => like(b) - like(a))[0] || null;
-  $('voice').hidden = !voice;
+  const near = v => /^en[-_]IE/i.test(v.lang) ? 0 : /^en[-_]GB/i.test(v.lang) ? 1 : 2;
+  const all = (synth ? synth.getVoices() : []).filter(v => v.localService && /^en/i.test(v.lang)).map(v => ({ v, id: `${v.name}|${v.lang}`, male: MALE.test(v.name) || MALE.test(v.voiceURI) }));
+  voices = all.filter((x, i) => all.findIndex(y => y.id === x.id) === i).sort((x, y) => y.male - x.male || near(x.v) - near(y.v)).slice(0, 8);
+  let kept = ''; try { kept = localStorage.getItem('voice') || ''; } catch { /* private mode */ }
+  at = Math.max(0, voices.findIndex(x => x.id === kept));
+  $('voice').hidden = !voices.length;
 }
 if (synth) { pickVoice(); synth.addEventListener?.('voiceschanged', pickVoice); }
 function aloud(text) {
-  if (!reading_aloud || !voice) return false;
+  if (!reading_aloud || !voices.length) return false;
   synth.cancel();
   const u = new SpeechSynthesisUtterance(text.replace(/\bNCTS?\b/g, m => m.split('').join(' ')).replace(/€(\d+)/g, '$1 euro'));
-  u.voice = voice; u.lang = voice.lang; u.rate = 1;
+  const { v, male } = voices[at];
+  u.voice = v; u.lang = v.lang.replace('_', '-'); u.rate = male ? 1 : .95; u.pitch = male ? 1 : .55;
   u.onstart = () => mood('talking'); u.onend = u.onerror = () => { if (!synth.speaking) mood('', 1); };
   synth.speak(u); return true;
 }
+function setAloud(on) {
+  reading_aloud = on; $('voice').setAttribute('aria-pressed', String(reading_aloud)); $('voice').textContent = reading_aloud ? 'Stop reading aloud' : 'Read answers aloud';
+  $('other').hidden = !reading_aloud || voices.length < 2;
+}
 $('voice').onclick = () => {
-  reading_aloud = !reading_aloud; $('voice').setAttribute('aria-pressed', String(reading_aloud)); $('voice').textContent = reading_aloud ? 'Stop reading aloud' : 'Read answers aloud';
+  setAloud(!reading_aloud);
   if (reading_aloud) aloud($('says').textContent); else { synth.cancel(); mood('', 1); }
+};
+$('other').onclick = () => {
+  at = (at + 1) % voices.length; $('other').textContent = `Try another voice (${at + 1} of ${voices.length})`;
+  try { localStorage.setItem('voice', voices[at].id); } catch { /* private mode */ }
+  aloud('How’s this one? I can read out what each fault means.');
 };
 addEventListener('pagehide', () => synth?.cancel());
 
@@ -96,7 +111,7 @@ function helper(due) {
   const any = state.faults.length + state.codes.length > 0, view = { ...state, due };
   // A changed list gets a fresh answer, so an old one can't hide a dangerous fault
   const now = signature();
-  if (now !== about) { asked = ''; about = now; chatting = false; $('found').hidden = true; }
+  if (now !== about) { light(); asked = ''; about = now; chatting = false; $('found').hidden = true; }
   if (!chatting) speak(asked ? answer(asked, view) : greet(view));
   $('asks').replaceChildren(...(any ? Object.entries(QUESTIONS) : []).map(([k, q]) => {
     const b = el('button', '', q); b.setAttribute('aria-pressed', String(asked === k)); b.dataset.ask = k;
@@ -104,6 +119,17 @@ function helper(due) {
     return b;
   }));
 }
+// He looks the car over while he thinks, then the area he's talking about lights up.
+// It's a drawing: he can't see the real car, and the page says so.
+let dim;
+function light(groups = [], searching = false) {
+  clearTimeout(dim);
+  $('shop').setAttribute('class', ['workshop', searching ? 'searching' : '', ...new Set(groups.map(g => `on${g}`))].filter(Boolean).join(' '));
+  if (groups.length) dim = setTimeout(() => light(), 12000);
+}
+const AREAS = [[/brak|pedal/, 1], [/steer/, 2], [/tyre|wheel|sidewall/, 5], [/door/, 6], [/airbag/, 7], [/petrol|diesel|fuel|engine|throttle|accelerator|rev|steam|smoke|smell|overheat|coolant|radiator|battery|cut|stall|exhaust/, 8]];
+const areaOf = q => (AREAS.find(([r]) => r.test(q.toLowerCase())) || []).slice(1);
+
 // Questions typed in the driver's own words
 const AI = 'https://garage-agent-ai.gnfcw9w5rk.workers.dev/ask';
 const past = []; let waiting = false;
@@ -123,18 +149,20 @@ $('chat').onsubmit = async e => {
   const question = redact($('q').value.trim());
   if (question.length < 2 || waiting) return;
   asked = ''; chatting = true; document.querySelectorAll('[data-ask]').forEach(b => b.setAttribute('aria-pressed', 'false'));
-  const reply = (text, items = []) => { speak(text); showFound(items); past.push({ who: 'driver', text: question }, { who: 'mechanic', text }); past.splice(0, past.length - 4); $('q').value = ''; $('helper').scrollIntoView({ block: 'start', behavior: 'smooth' }); };
+  const reply = (text, items = [], where = items.map(id => +id[0])) => { light(where); speak(text); showFound(items); past.push({ who: 'driver', text: question }, { who: 'mechanic', text }); past.splice(0, past.length - 4); $('q').value = ''; $('helper').scrollIntoView({ block: 'start', behavior: 'smooth' }); };
   const code = readCodes(question)[0];
   const fixed = fixedAnswer(question, state.faults);
-  if (fixed) return reply(fixed);
+  if (fixed) return reply(fixed, [], areaOf(question)); // danger comes first, with no show
   if (code && question.length < 9) { dropExample(); add([], [code]); return reply(`I’ve looked up ${code}. It’s on your list below.`); }
-  waiting = true; $('send').disabled = true; $('says').textContent = 'Let me think…'; mood('reading'); $('found').hidden = true;
+  waiting = true; $('send').disabled = true; $('says').textContent = 'Let me think…'; mood('checking'); light([], true);
+  const began = Date.now(); $('found').hidden = true;
   const stop = new AbortController(), timer = setTimeout(() => stop.abort(), 20000);
   try {
     const mine = state.example ? [] : state.faults.map(({ id, result }) => ({ id, result }));
     const r = await fetch(AI, { method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'omit', signal: stop.signal, body: JSON.stringify({ question, faults: mine, codes: state.example ? [] : state.codes, history: past }) });
     const got = await r.json();
     if (!r.ok) throw new Error(got.error);
+    await new Promise(go => setTimeout(go, Math.max(0, 1300 - (Date.now() - began))));
     const say = got.say || (got.items.length ? 'Here’s the closest match from the NCT list.' : 'I’m not sure about that one. Tell me what you see, hear or feel.');
     reply(got.ask ? `${say} ${got.ask}` : say, got.items);
   } catch (err) {
@@ -143,6 +171,35 @@ $('chat').onsubmit = async e => {
     reply(near.length ? 'I can’t answer in my own words right now, but this is the closest match.' : err.message === 'slow_down' ? 'Give me a minute, that’s a lot of questions. The buttons below still work.' : 'I can’t answer that right now. Try one word, like “brakes”, or use the buttons below.', near);
   } finally { clearTimeout(timer); waiting = false; $('send').disabled = false; }
 };
+
+// Talking to him, the same way PG1 Transit does it
+const Ears = window.SpeechRecognition || window.webkitSpeechRecognition;
+let ears = null;
+if (Ears) { $('mic').hidden = false; $('micNote').hidden = false; }
+$('mic').onclick = () => {
+  if (ears) return ears.stop();
+  if (waiting) return;
+  synth?.cancel();
+  if (voices.length) {
+    setAloud(true);
+    // Phones only let a page speak after a tap, so open that door now while there is one
+    const quiet = new SpeechSynthesisUtterance(' '); quiet.volume = 0; synth.speak(quiet);
+  }
+  const rec = ears = new Ears(); let heard = '', problem = '';
+  rec.lang = 'en-IE'; rec.interimResults = true; rec.continuous = false; rec.maxAlternatives = 1;
+  const on = yes => { $('mic').classList.toggle('on', yes); $('mic').setAttribute('aria-pressed', String(yes)); $('micText').textContent = yes ? 'Listening. Tap to stop' : 'Tap to talk'; };
+  rec.onresult = e => { heard = [...e.results].map(r => r[0].transcript).join(' ').replace(/\s+/g, ' ').trim(); $('q').value = heard.slice(0, 300); };
+  rec.onerror = e => { problem = e.error; };
+  rec.onend = () => {
+    ears = null; on(false);
+    if (heard) return $('chat').requestSubmit();
+    if (problem === 'aborted') return mood('', 1);
+    chatting = true; $('found').hidden = true;
+    speak(problem === 'not-allowed' || problem === 'service-not-allowed' ? 'I can’t hear you, because the microphone is blocked. Allow it in your browser’s settings, or type your question.' : problem === 'network' ? 'I couldn’t reach the speech service. Check your connection, or type your question.' : 'I didn’t catch that. Tap the button and try again.');
+  };
+  try { rec.start(); on(true); $('says').textContent = 'I’m listening. What’s wrong with the car?'; mood('reading'); $('found').hidden = true; } catch { ears = null; on(false); }
+};
+addEventListener('pagehide', () => ears?.abort());
 
 // The car drawing: one numbered marker for each area with a fault
 function carMap() {
