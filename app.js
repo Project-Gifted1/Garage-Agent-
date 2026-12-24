@@ -113,7 +113,7 @@ let walk = -1;
 function stops() { return [...sortFaults(state.faults).map(f => ({ ids: [f.id], name: BY_ID.get(f.id).name, result: f.result, note: f.note, text: `${BY_ID.get(f.id).means} ${BY_ID.get(f.id).todo}` })), ...state.codes.map(c => ({ ids: ['8.2.1'], name: `Fault code ${c}`, text: 'Its common causes are in your list below. Ask a garage to test it before you buy a part.' }))]; }
 function walkTo(n) {
   const all = stops(), s = all[n]; walk = s ? n : -1;
-  $('walk').hidden = !s; $('asks').hidden = !!s; $('chat').hidden = !!s; $('found').hidden = true;
+  $('walk').hidden = !s; $('asks').hidden = !!s; $('tour').hidden = !!s || !all.length; $('chat').hidden = !!s; $('found').hidden = true;
   if (!s) return;
   chatting = true; asked = ''; goTo(placesOf(s.ids), false, true);
   const last = n === all.length - 1;
@@ -135,8 +135,8 @@ function helper(due) {
   const now = signature();
   if (now !== about) { if (walk >= 0) walkTo(-1); goTo(); asked = ''; about = now; chatting = false; $('found').hidden = true; }
   if (!chatting) speak(asked ? answer(asked, view) : greet(view));
-  const tour = el('button', 'tour', 'Walk me round my car'); tour.dataset.walk = '1'; tour.onclick = () => { walkTo(0); $('next').focus({ preventScroll: true }); $('helper').scrollIntoView({ block: 'start', behavior: 'smooth' }); };
-  $('asks').replaceChildren(...(any ? [tour] : []), ...(any ? Object.entries(QUESTIONS) : []).map(([k, q]) => {
+  $('tour').hidden = !any || walk >= 0; $('tour').onclick = () => { walkTo(0); $('next').focus({ preventScroll: true }); $('helper').scrollIntoView({ block: 'start', behavior: 'smooth' }); };
+  $('asks').replaceChildren(...(any ? Object.entries(QUESTIONS) : []).map(([k, q]) => {
     const b = el('button', '', q); b.setAttribute('aria-pressed', String(asked === k)); b.dataset.ask = k;
     b.onclick = () => { asked = k; chatting = false; goTo(); $('found').hidden = true; helper(due); document.querySelector(`[data-ask="${k}"]`)?.focus({ preventScroll: true }); $('helper').scrollIntoView({ block: 'nearest', behavior: 'smooth' }); };
     return b;

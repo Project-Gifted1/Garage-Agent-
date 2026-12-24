@@ -14,7 +14,7 @@ export const usable = results => (Array.isArray(results) ? results : []).filter(
 
 export async function searchWeb(env, words) {
   const auth = env.SEARCH_KEY ? { Authorization: `Bearer ${env.SEARCH_KEY}` } : { 'X-Tavily-Access-Mode': 'keyless' };
-  const r = await fetch('https://api.tavily.com/search', { method: 'POST', redirect: 'error', headers: { 'Content-Type': 'application/json', ...auth }, body: JSON.stringify({ query: words, search_depth: 'basic', max_results: 6, include_domains: SITES, include_answer: false }), signal: AbortSignal.timeout(8000) });
+  const r = await fetch('https://api.tavily.com/search', { method: 'POST', redirect: 'manual', headers: { 'Content-Type': 'application/json', ...auth }, body: JSON.stringify({ query: words, search_depth: 'basic', max_results: 6, include_domains: SITES, include_answer: false }), signal: AbortSignal.timeout(8000) });
   if (!r.ok) throw new Error('search ' + r.status);
   return usable((await r.json()).results);
 }
