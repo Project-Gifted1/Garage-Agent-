@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; connect-src 'self'; img-src 'self' blob:; style-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; connect-src 'self'; img-src 'self' blob:; style-src 'self'; font-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <title>Failed your NCT? | Garage Agent</title>
 <meta name="description" content="See what each NCT fault means, which ones you could fix yourself, and get a message ready to send to garages. Free, no sign-up.">
-<meta name="theme-color" content="#0a0f1d">
+<meta name="theme-color" content="#14171a">
 <link rel="icon" href="img/icon-192.png">
 <link rel="apple-touch-icon" href="img/icon-192.png">
 <link rel="manifest" href="manifest.webmanifest">
@@ -17,7 +17,7 @@
 <div class="wrap">
 <header><img src="img/pg1-mark.png" alt=""><div class="brand">Garage Agent<small>PG1 Sovereign Intelligence</small></div></header>
 <main>
-<h1>Failed your NCT?</h1>
+<h1><span>Failed your NCT?</span></h1>
 <p>See what each fault means, which ones you could fix yourself, and get a message ready to send to garages.</p>
 
 <section aria-label="Add your faults">
@@ -25,10 +25,10 @@
     <div><input type="file" id="photo" accept="image/*"><label for="photo" class="btn main wide">Photo of your NCT report</label></div>
     <button id="example">See an example</button>
   </div>
-  <p class="small soft" data-m="a">Works on phones, tablets and laptops. Your photo is read on this device. It isn’t uploaded or saved. The first photo downloads about 7 MB.<span class="wideonly"> You can also drop a photo onto the page, or paste one.</span></p>
+  <p class="small soft gap">Works on phones, tablets and laptops. Your photo is read on this device. It isn’t uploaded or saved. The first photo downloads about 7 MB.<span class="wideonly"> You can also drop a photo onto the page, or paste one.</span></p>
   <div id="busy" class="notice" hidden><p id="busyText" role="status"></p><progress id="bar" max="1" value="0" aria-label="Reading the photo"></progress></div>
   <div id="msg" class="notice warn" role="status" hidden></div>
-  <div class="field" data-m="b">
+  <div class="field gapbig">
     <label class="lab" for="find">Or add a fault yourself</label>
     <input type="text" id="find" placeholder="Try tyre, 5.2.3 or P0420" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="60">
     <div id="hits" class="hits"></div>
@@ -39,7 +39,7 @@
   <h2 id="resTitle" tabindex="-1">Your faults</h2>
   <div id="danger" class="notice bad" role="alert" hidden><p><strong>Marked dangerous: don’t drive the car.</strong></p><p>It’s an offence to use it on the road until that fault is fixed. Ask a garage to collect it or come to you.</p></div>
   <div class="nums" id="nums"></div>
-  <p class="small soft" data-m="c">Check this list against your report. Photos can be misread.</p>
+  <p class="small soft about">Check this list against your report. Photos can be misread.</p>
   <div class="cols"><div>
   <div id="faults"></div>
   <div id="codes"></div>
@@ -54,8 +54,8 @@
   <div class="field"><label class="lab" for="car">Your car (optional)</label><input type="text" id="car" placeholder="2014 Ford Focus 1.6 diesel" maxlength="60" autocomplete="off"></div>
   <label class="lab" for="out">Your message</label>
   <textarea id="out" spellcheck="false"></textarea>
-  <div class="two" data-m="a"><button id="copy" class="main">Copy</button><button id="share">Share</button></div>
-  <p id="copied" class="small" role="status" data-m="d"></p>
+  <div class="two gap"><button id="copy" class="main">Copy</button><button id="share">Share</button></div>
+  <p id="copied" class="small status" role="status"></p>
   <button id="clear" class="plain">Clear everything</button>
   </div></div>
 </section>
@@ -76,7 +76,7 @@
 </main>
 <footer>
 <p>Independent. Not affiliated with or endorsed by NCTS, Applus or the RSA. Your NCT report and ncts.ie come first if anything here differs. Rules and fees checked December 2026.</p>
-<p>Item list from <a href="https://www.irishstatutebook.ie/eli/2023/si/4/made/en/print" rel="noopener">S.I. No. 4 of 2023</a>, explained in our own words. Fault codes from <a href="https://github.com/foerbsnavi/OBDex" rel="noopener">OBDex</a> (CC0). Photo reading by <a href="https://github.com/naptha/tesseract.js" rel="noopener">Tesseract.js</a>.</p>
+<p>Item list from <a href="https://www.irishstatutebook.ie/eli/2023/si/4/made/en/print" rel="noopener">S.I. No. 4 of 2023</a>, explained in our own words. Fault codes from <a href="https://github.com/foerbsnavi/OBDex" rel="noopener">OBDex</a> (CC0). Photo reading by <a href="https://github.com/naptha/tesseract.js" rel="noopener">Tesseract.js</a>. Lettering is <a href="https://github.com/jpt/barlow" rel="noopener">Barlow</a> (OFL).</p>
 <p>Built by Project-Gifted1™</p>
 </footer>
 </div>
