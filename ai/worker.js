@@ -130,7 +130,7 @@ async function lookUp(env, raw) {
     if (!gate.ok) return NONE;
     const found = await searchWeb(env, words);
     const name = IDS.get(id)?.name || INSIDE.find(t => t.id === id).name;
-    const out = found.length ? readCauses(textOf(await think(env, causePrompt(name, found), env.MODEL, 260)), found) : null;
+    const out = found.length ? readCauses(textOf(await think(env, causePrompt(name, found, IDS.get(id)?.means), env.MODEL, 260)), found) : null;
     const body = out ? { from: 'web', ...out } : NONE;
     await meter.fetch(where, { method: 'PUT', body: JSON.stringify(body) });
     return body;

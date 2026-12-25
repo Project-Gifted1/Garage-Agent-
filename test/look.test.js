@@ -3,10 +3,10 @@ import assert from 'node:assert/strict';
 import worker from '../ai/worker.js';
 import { wordsFor, usable, readCauses, SITES } from '../ai/look.js';
 const found = [{ url: 'https://www.rac.co.uk/a', site: 'RAC', text: 'x' }, { url: 'https://www.theaa.com/b', site: 'The AA', text: 'y' }];
-test('only our own words are searched', () => { assert.match(wordsFor('1.1.11'), /^car brake pipes/); for (const x of ['1.1.13', 'aircon']) assert.equal(wordsFor(x), ''); for (const x of ['', 'my reg is 12-D-345', '__proto__']) assert.equal(wordsFor(x), ''); });
+test('only our own words are searched', () => { assert.match(wordsFor('1.1.11'), /brake pipes/); for (const x of ['1.1.13', 'aircon']) assert.equal(wordsFor(x), ''); for (const x of ['', 'my reg is 12-D-345', '__proto__']) assert.equal(wordsFor(x), ''); });
 test('only pages from our list are used', () => {
   const page = url => ({ url, content: 'text', score: .9 });
-  assert.deepEqual(usable([page('https://www.rac.co.uk/x'), page('https://rac.co.uk.evil.com/x'), page('http://www.rac.co.uk/x'), page('javascript:alert(1)'), page('https://user@www.rac.co.uk/'), page('https://evilrac.co.uk/')]).map(x => x.url), ['https://www.rac.co.uk/x']);
+  assert.deepEqual(usable([page('https://www.rac.co.uk/x'), page('https://rac.co.uk.evil.com/x'), page('http://www.rac.co.uk/x'), page('javascript:alert(1)'), page('https://user@www.rac.co.uk/'), page('https://evilrac.co.uk/'), page('https://forum.rac.co.uk/threads/1'), page('https://www.whatcar.com/porsche/used-review/')]).map(x => x.url), ['https://www.rac.co.uk/x']);
   assert.deepEqual(usable(null), []);
 });
 test('causes are checked before anyone sees them', () => {
