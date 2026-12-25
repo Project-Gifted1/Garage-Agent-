@@ -170,6 +170,7 @@
   <div class="row"><input type="text" id="q" placeholder="It grinds when I brake" maxlength="300" autocomplete="off" enterkeyhint="send"><button class="main" id="send">Ask</button></div>
   <button type="button" id="mic" class="mic" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15a3.500 3.500 0 0 0 3.500-3.500v-6a3.500 3.500 0 1 0-7 0v6A3.500 3.500 0 0 0 12 15z" fill="currentColor"/><path d="M5.500 11.500a6.500 6.500 0 0 0 13 0M12 18v3.500" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span id="micText">Tap to talk</span></button>
   <div class="voices"><button type="button" id="voice" aria-pressed="false" hidden>Read answers aloud</button><button type="button" id="other" hidden>Try another voice</button></div>
+  <div id="noVoice" class="notice" hidden><p id="noVoiceText"></p><a id="outside" class="btn main" hidden>Open in my browser</a></div>
   <p class="small soft">I’m an AI and I can be wrong. Your question and fault list are sent to our AI service on Cloudflare. Leave out names and personal details.<span id="micNote" hidden> If you talk, your browser’s own speech service turns it into text first, such as Google’s in Chrome.</span></p>
 </form>
 <div id="asks" class="asks"></div>

@@ -18,3 +18,5 @@ const PRICES = [ // [items, low, high, what it's for, anything to know]
 export const PRICE = new Map(PRICES.flatMap(([ids, low, high, what, note]) => ids.map(id => [id, { low, high, what, note }])));
 export const priceText = id => { const p = PRICE.get(id); return p ? `Roughly €${p.low}${p.high > p.low ? ` to €${p.high}` : ''} ${p.what}. ${p.note}`.trim() : ''; };
 export const priceFrom = `Based on prices published by a local Dublin garage, checked ${CHECKED}. These aren’t our own figures. `;
+const NAMES = ['Front brake pads, fitted', 'Front discs and pads, fitted', 'Wheel alignment', 'Pair of wiper blades', 'Headlight adjustment', 'One ordinary bulb', 'One tyre, fitted', 'Suspension bushes or links, one side', 'Exhaust repair', 'Soot filter (DPF) clean'];
+export const PRICE_LIST = PRICES.map(([, low, high], n) => ({ name: NAMES[n], price: high > low ? `€${low} to €${high}` : `About €${low}` }));
