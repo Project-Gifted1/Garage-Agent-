@@ -7,12 +7,14 @@ import { allowed } from './rules.js';
 export const SITES = ['theaa.com', 'theaa.ie', 'rac.co.uk', 'haynes.com', 'kwik-fit.com', 'halfords.com', 'carwow.co.uk', 'autotrader.co.uk', 'startrescue.co.uk', 'greenflag.com', 'autoexpress.co.uk', 'whatcar.com', 'honestjohn.co.uk', 'blackcircles.com', 'driving.co.uk', 'rsa.ie'];
 const NAME = { 'haynes.com': 'Haynes', 'theaa.com': 'The AA', 'theaa.ie': 'AA Ireland', 'rac.co.uk': 'RAC', 'kwik-fit.com': 'Kwik Fit', 'halfords.com': 'Halfords', 'carwow.co.uk': 'Carwow', 'autotrader.co.uk': 'Auto Trader', 'startrescue.co.uk': 'Start Rescue', 'greenflag.com': 'Green Flag', 'autoexpress.co.uk': 'Auto Express', 'whatcar.com': 'What Car?', 'honestjohn.co.uk': 'Honest John', 'blackcircles.com': 'Blackcircles', 'driving.co.uk': 'Driving.co.uk', 'rsa.ie': 'RSA' };
 // Faults with notes of our own don't need a search
+const POOR = new Set(['1.1.12', '2.6', '4.13']); // tested, and the pages found were about something else
 export function wordsFor(id) {
+  if (POOR.has(id)) return '';
   if (CAUSES.get(id)?.causes.length || INSIDE.some(x => x.id === id)) return '';
   const i = ITEMS.find(x => x.id === id); return i ? `what causes ${i.name.toLowerCase()} problems on a car` : '';
 }
 // Forums, reviews and pages about one model or one old car aren't general advice
-const SKIP = /forum|classics?[.\/-]|review|buying-guide|used-car|common-problems|\/media\.|toyota|ford-|nissan|alfa|triumph|porsche|\/shop|\/products?\//i;
+const SKIP = /forum|classics?[.\/-]|review|buying-guide|used-car|common-problems|\/media\.|toyota|ford-|nissan|alfa|triumph|jeep|honda|20[012]\d-|porsche|\/shop|\/products?\//i;
 const siteOf = u => { try { const { protocol, hostname, username } = new URL(u); return protocol === 'https:' && !username && !SKIP.test(u) ? SITES.find(s => hostname === s || hostname.endsWith('.' + s)) || '' : ''; } catch { return ''; } };
 export const usable = results => (Array.isArray(results) ? results : []).filter(r => r && siteOf(r.url) && typeof r.content === 'string' && (typeof r.score !== 'number' || r.score >= .5)).slice(0, 4).map(r => ({ url: r.url, site: NAME[siteOf(r.url)], text: r.content.replace(/\s+/g, ' ').slice(0, 700) }));
 
