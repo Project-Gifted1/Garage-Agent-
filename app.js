@@ -1,6 +1,7 @@
 import { BY_ID, RESULTS, readSheet, readCodes, search, deadlines, nice, sortFaults, garageMessage } from './core.js';
 import { fixedAnswer, redact, aboutAnswer, VERIFY } from './ai/rules.js';
 import { INSIDE_BY_ID, searchInside, webSearch } from './data/inside.js';
+import { nearFor, needsTow, TOW } from './near.js';
 import { CAUSES } from './data/causes.js';
 import { placesOf, placeOfWords, lineFor, vary } from './places.js';
 import { QUESTIONS, groupsOf, greet, answer, calendar } from './helper.js';
@@ -178,8 +179,12 @@ function insideCard(t) {
   return el('div', 'hit', el('h3', '', t.name), line('What it could be', t.could), line('Check first', t.check), line('Who to ask', t.who), ...causeList(t.id), look,
     el('p', 'small guide', 'This is a guide, not a diagnosis. Get a professional mechanic to inspect the car before you pay for parts.'));
 }
-function showFound(items) {
-  const box = $('found'); box.hidden = !items.length;
+function nearCard(place) {
+  const a = el('a', 'btn', `Find ${place.name} near me`); a.href = place.url; a.target = '_blank'; a.rel = 'noopener noreferrer';
+  return el('div', 'hit near', a, el('p', 'small soft', place === TOW ? 'Check your car insurance first, because it may include breakdown cover. This opens Google Maps, and Google picks the results, not us.' : 'Opens Google Maps. Google picks the results, not us, so read the reviews and ask for a price first.'));
+}
+function showFound(items, tow = false) {
+  const box = $('found'); box.hidden = !items.length && !tow;
   const serious = items.some(id => /^(1|2|5)\.|^6\.1\.[13]$/.test(id));
   box.replaceChildren(...(serious ? [el('p', 'notice warn', 'Don’t put this one off. If the car feels wrong when you brake or steer, or you smell fuel, don’t drive it.')] : []), ...items.map(id => {
     const t = INSIDE_BY_ID.get(id); if (t) return insideCard(t);
@@ -189,14 +194,14 @@ function showFound(items) {
     b.setAttribute('aria-label', `Add ${i.name} to my list`);
     b.onclick = () => { dropExample(); if (!on()) state.faults.push({ id: i.id, result: '' }); about = signature(); draw(); done(); };
     return el('div', 'hit', el('h3', '', i.name), el('p', '', i.means), ...causeList(id), el('p', '', el('strong', '', 'What to do: '), i.todo), b);
-  }));
+  }), ...(tow ? [nearCard(TOW)] : items.length ? [nearCard(nearFor(items[0]))] : []));
 }
 $('chat').onsubmit = async e => {
   e.preventDefault();
   const question = redact($('q').value.trim());
   if (question.length < 2 || waiting) return;
   asked = ''; chatting = true; document.querySelectorAll('[data-ask]').forEach(b => b.setAttribute('aria-pressed', 'false'));
-  const reply = (text, items = [], where = placesOf(items)) => { goTo(where); speak(text); showFound(items); past.push({ who: 'driver', text: question }, { who: 'mechanic', text }); past.splice(0, past.length - 4); $('q').value = ''; $('helper').scrollIntoView({ block: 'start', behavior: 'smooth' }); };
+  const reply = (text, items = [], where = placesOf(items)) => { goTo(where); speak(text); showFound(items, !items.length && needsTow(text)); past.push({ who: 'driver', text: question }, { who: 'mechanic', text }); past.splice(0, past.length - 4); $('q').value = ''; $('helper').scrollIntoView({ block: 'start', behavior: 'smooth' }); };
   const code = readCodes(question)[0];
   const fixed = fixedAnswer(question, state.faults);
   if (fixed) return reply(fixed, [], placeOfWords(question)); // danger comes first, with no show
@@ -295,6 +300,7 @@ async function draw() {
     if (due.daysToBook < 5) box.className = 'notice warn';
   }
   $('out').value = garageMessage({ faults: state.faults, codes: state.codes, car: $('car').value.trim(), due }) || 'Nothing to ask a garage about. You’re fixing it all yourself.';
+  $('nearby').href = nearFor('').url; $('nearby').hidden = !state.codes.length && !state.faults.some(f => !f.mine);
   $('wa').hidden = !state.codes.length && !state.faults.some(f => !f.mine); $('wa').href = `https://wa.me/?text=${encodeURIComponent($('out').value)}`;
   const out = $('out'); out.style.height = 'auto'; out.style.height = `${out.scrollHeight + 4}px`;
   const cards = await Promise.all(state.codes.map(codeCard));

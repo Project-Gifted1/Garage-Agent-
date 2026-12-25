@@ -221,3 +221,4 @@ button:disabled{opacity:.75}
 .tour{width:100%}.tour[hidden]{display:none}@media(min-width:1100px){.tour{max-width:680px}}
 .wa{width:100%;margin-top:12px}.wa[hidden]{display:none}
 @media(min-width:1100px){.walk{max-width:680px}}
+a.btn{text-decoration:none}.hit.near a.btn{margin-top:0}
