@@ -18,10 +18,24 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - run: npm i --no-save wrangler@4 >/dev/null 2>&1; npx wrangler --version
+      - name: Is the search key there, and is paid use off
+        env:
+          TAVILY_API_KEY: ${{ secrets.TAVILY_API_KEY }}
+        run: |
+          if [ -z "$TAVILY_API_KEY" ]; then echo "PLAN no key"; exit 1; fi
+          curl -s -o u.json -w 'PLAN status %{http_code}\n' -H "Authorization: Bearer $TAVILY_API_KEY" https://api.tavily.com/usage
+          jq -r '"PLAN \(.account | {current_plan, plan_usage, plan_limit, paygo_usage, paygo_limit} | tostring)"' u.json
+          jq -e '(.account.paygo_limit // 0) == 0 and (.account.paygo_usage // 0) == 0' u.json >/dev/null || { echo "PLAN paid use looks on, stopping"; exit 1; }
       - name: Put the test copy up
         run: |
           set -o pipefail
           npx wrangler deploy -c ai/wrangler.toml --env test 2>&1 | grep -viE "account|token"
+      - name: Pass on the search key, if there is one
+        env:
+          TAVILY_API_KEY: ${{ secrets.TAVILY_API_KEY }}
+        run: |
+          if [ -z "$TAVILY_API_KEY" ]; then echo "No search key yet"; exit 0; fi
+          printf %s "$TAVILY_API_KEY" | npx wrangler secret put TAVILY_API_KEY -c ai/wrangler.toml --env test 2>&1 | grep -viE 'account|token'
       - run: sleep 75; node tools/try-ai.mjs https://garage-agent-ai-test.gnfcw9w5rk.workers.dev
       - name: Take the test copy down
         if: always()
