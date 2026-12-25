@@ -27,7 +27,7 @@ test('cabin questions find the right topic', () => {
 });
 test('he knows who he is, and does not hijack car questions', () => {
   for (const q of ['who built you?', 'Who made this app', 'who are you', 'what are you?', 'what’s your name', 'who is Project-Gifted1', 'what can you do', 'what do you know about project gifted1']) assert.match(aboutAnswer(q), /Project-Gifted1/, q);
-  assert.match(aboutAnswer('are you a real mechanic'), /AI/); assert.match(aboutAnswer('what AI model are you using'), /don’t share/); assert.match(aboutAnswer('can you look it up online?'), /can’t search the web/);
+  assert.match(aboutAnswer('are you a real mechanic'), /AI/); assert.match(aboutAnswer('what AI model are you using'), /don’t share/); assert.match(aboutAnswer('can you look it up online?'), /short list of sites/);
   for (const q of ['who makes good tyres', 'what is a track rod', 'are you sure its the pads', 'can you check my brakes', 'what can i do about rust', 'my aircon is gone']) assert.equal(aboutAnswer(q), '', q);
 });
 test('cabin dangers are fixed answers, comfort faults are not', () => {

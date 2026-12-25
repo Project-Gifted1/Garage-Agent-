@@ -21,3 +21,9 @@ jobs:
       - run: |
           set -o pipefail
           npx wrangler deploy -c ai/wrangler.toml 2>&1 | grep -viE 'account|token'
+      - name: Pass on the search key, if there is one
+        env:
+          TAVILY_API_KEY: ${{ secrets.TAVILY_API_KEY }}
+        run: |
+          if [ -z "$TAVILY_API_KEY" ]; then echo "No search key yet. He uses our own guide."; exit 0; fi
+          printf %s "$TAVILY_API_KEY" | npx wrangler secret put TAVILY_API_KEY -c ai/wrangler.toml 2>&1 | grep -viE 'account|token'

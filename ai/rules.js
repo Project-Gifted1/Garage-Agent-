@@ -45,7 +45,7 @@ export function aboutAnswer(question) {
   if (asks(t, /\bare you (a |an )?(real|human|person|ai|robot|bot|machine|actual|qualified|proper)\b/))
     return 'I’m an AI, not a real mechanic. I can tell you what a fault could be, but only someone with the car in front of them can confirm it.';
   if (asks(t, /\b(can|could|do|will) you (search|google|look (it |this |that |things )?up|check|browse|go on)\b.{0,20}(online|internet|web|google)|\bgoogle (it|this|that)\b/))
-    return 'I can’t search the web myself. I use notes we researched on motoring sites like the AA and RAC, and I link to them so you can check.';
+    return 'For common faults I use notes we researched on motoring sites like the AA and RAC. For others I can look up the usual causes on a short list of sites. I link to them so you can check.';
   if (asks(t, /^(hi|hey|hello)?[ ,]*(who|what) are you\b|\bwhat('s| is) your name\b|\bwhat (can|do) you (do|help)\b|\bhow can you help\b|\bwhat('s| is) (this app|garage agent)\b|\btell me about yourself\b/))
     return 'I’m the PG1 Garage Agent, an AI mechanic built by Project-Gifted1. I explain NCT faults, warning lights and problems inside the car, and help you ask garages for a price.';
   return '';

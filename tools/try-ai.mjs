@@ -27,3 +27,9 @@ for (const model of models.length ? models : [undefined]) {
   }
   console.log(`TRY SCORE ${model}: ${hit}/${of} right, ${blank} blocked by our checks, ${fail} errors, ${Math.round(ms / ASK.length)}ms average`);
 }
+
+// The live search, for faults we have no notes on
+for (const id of ['1.1.11', '1.1.12', '1.8', '2.1.1', '2.1.5', '2.6', '3.2', '3.5', '3.6', '4.1.2', '5.3.3', '6.1.1', '6.1.8', '7.7', '7.12', '1.1.11']) {
+  const t = Date.now(), r = await fetch(`${base}/look`, { method: 'POST', headers: { Origin: 'https://project-gifted1.github.io', 'Content-Type': 'application/json' }, body: JSON.stringify({ id }) }).then(x => x.json()).catch(e => ({ detail: String(e) }));
+  console.log(`LOOK ${id} ${Date.now() - t}ms ${r.from} | ${(r.causes || []).join(' / ')} | ${(r.sources || []).map(s => s.site + ' ' + s.url).join(' , ')} ${r.detail || ''}`); await sleep(1500);
+}

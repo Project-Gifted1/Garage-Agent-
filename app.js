@@ -156,11 +156,19 @@ function goTo(place, searching = false, stay = false) {
 // Questions typed in the driver's own words
 const AI = 'https://garage-agent-ai.gnfcw9w5rk.workers.dev/ask';
 const past = []; let waiting = false;
+// For faults without notes of our own, looks up the causes on motoring sites we chose. Null when search is off, busy or slow.
+async function lookUpCauses(id) {
+  try {
+    const r = await fetch(AI.replace(/ask$/, 'look'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'omit', signal: AbortSignal.timeout(14000), body: JSON.stringify({ id }) });
+    const got = await r.json(); return r.ok && got.from === 'web' && got.causes?.length ? got : null;
+  } catch { return null; }
+}
+const looked = new Map();
 // His notes on what usually causes a fault, with links to where we read it
 function causeList(id) {
-  const got = CAUSES.get(id); if (!got) return [];
-  const from = el('p', 'small soft', got.causes.length ? 'From our notes. Read more on ' : 'Read more on ');
-  got.sources.forEach((s, n) => { const a = el('a', '', s.site); a.href = s.url; a.target = '_blank'; a.rel = 'noopener noreferrer'; from.append(...(n ? [' and '] : []), a); });
+  const web = looked.get(id), got = CAUSES.get(id) || web; if (!got) return [];
+  const from = el('p', 'small soft', web ? 'Looked up on ' : got.causes.length ? 'From our notes. Read more on ' : 'Read more on ');
+  got.sources.filter(s => /^https:\/\//.test(s.url)).forEach((s, n) => { const a = el('a', '', s.site); a.href = s.url; a.target = '_blank'; a.rel = 'noopener noreferrer'; from.append(...(n ? [n === got.sources.length - 1 ? ' and ' : ', '] : []), a); });
   return got.causes.length ? [el('div', 'causes', el('p', '', el('strong', '', 'What usually causes it:')), el('ol', '', ...got.causes.map(c => el('li', '', c))), from)] : [from];
 }
 function insideCard(t) {
@@ -205,8 +213,13 @@ $('chat').onsubmit = async e => {
     if (!r.ok) throw new Error(got.error);
     await new Promise(go => setTimeout(go, Math.max(0, 1800 - (Date.now() - began))));
     const say = got.say || (got.items.length ? 'Here’s the closest match from the NCT list.' : 'I’m not sure about that one. Tell me what you see, hear or feel.');
-    // The usual causes come before he sends anyone to a mechanic
-    const searched = got.items.some(id => CAUSES.get(id)?.causes.length || INSIDE_BY_ID.has(id)) ? 'I went through my notes, and the usual causes are below.' : '';
+    // The usual causes come before he sends anyone to a mechanic: our notes first, a search if we have none
+    const first = got.from === 'ai' && got.items[0], bare = first && !looked.has(first) && !CAUSES.has(first) && !INSIDE_BY_ID.has(first);
+    if (bare) {
+      goTo(placesOf(got.items), true); $('says').textContent = `${vary(say, trips)} Hang on, let me see what usually causes that.`;
+      const web = await lookUpCauses(first); if (web) looked.set(first, web);
+    }
+    const searched = looked.has(first) ? 'I looked it up, and the usual causes are below.' : got.items.some(id => CAUSES.get(id)?.causes.length || INSIDE_BY_ID.has(id)) ? 'I went through my notes, and the usual causes are below.' : '';
     const end = got.from === 'ai' && (got.items.length || !/\b(garage|mechanic|only know)/i.test(say)) ? VERIFY : '';
     reply([vary(say, trips), searched, got.ask, end].filter(Boolean).join(' '), got.items, got.items.length ? placesOf(got.items) : guess);
   } catch (err) {
