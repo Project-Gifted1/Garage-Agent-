@@ -2,7 +2,7 @@ import { BY_ID, RESULTS, readSheet, readCodes, search, deadlines, nice, sortFaul
 import { fixedAnswer, redact, aboutAnswer, VERIFY } from './ai/rules.js';
 import { INSIDE_BY_ID, searchInside, webSearch } from './data/inside.js';
 import { nearFor, needsTow, TOW } from './near.js';
-import { PRICE, priceFrom, priceText } from './data/prices.js';
+import { PRICE, SOURCE, priceFrom, priceText } from './data/prices.js';
 import { CAUSES } from './data/causes.js';
 import { placesOf, placeOfWords, lineFor, vary } from './places.js';
 import { QUESTIONS, groupsOf, greet, answer, calendar } from './helper.js';
@@ -176,7 +176,8 @@ function causeList(id) {
 // A rough price, only for common jobs we could check. Never from the AI.
 function priceBox(id) {
   const t = priceText(id); if (!t) return [];
-  return [el('div', 'cost', el('p', '', el('strong', '', 'What it might cost: '), t), el('p', 'small soft', `${priceFrom(id)} It’s a guide, not a quote, for an ordinary family car. Ask for your price in writing, with VAT included.`))];
+  const src = el('a', '', 'See the source'); src.href = SOURCE; src.target = '_blank'; src.rel = 'noopener noreferrer';
+  return [el('div', 'cost', el('p', '', el('strong', '', 'What it might cost: '), t), el('p', 'small soft', priceFrom, src, '. It’s a guide, not a quote, for an ordinary family car. Ask for your price in writing, with VAT included.'))];
 }
 function insideCard(t) {
   const look = el('a', 'btn', 'Look it up online'); look.href = webSearch(t); look.target = '_blank'; look.rel = 'noopener noreferrer';
