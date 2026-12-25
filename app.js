@@ -2,7 +2,8 @@ import { BY_ID, RESULTS, readSheet, readCodes, search, deadlines, nice, sortFaul
 import { fixedAnswer, redact, aboutAnswer, VERIFY } from './ai/rules.js';
 import { INSIDE_BY_ID, searchInside, webSearch } from './data/inside.js';
 import { nearFor, needsTow, TOW } from './near.js';
-import { PRICE, SOURCE, priceFrom, priceText } from './data/prices.js';
+import { browserKind, outsideLink } from './browser.js';
+import { PRICE, PRICE_LIST, SOURCE, priceFrom, priceText } from './data/prices.js';
 import { CAUSES } from './data/causes.js';
 import { placesOf, placeOfWords, lineFor, vary } from './places.js';
 import { QUESTIONS, groupsOf, greet, answer, calendar } from './helper.js';
@@ -73,9 +74,19 @@ function pickVoice() {
   voices = all.filter((x, i) => all.findIndex(y => y.id === x.id) === i).sort((x, y) => y.male - x.male || near(x.v) - near(y.v)).slice(0, 8);
   let kept = ''; try { kept = localStorage.getItem('voice') || ''; } catch { /* private mode */ }
   at = Math.max(0, voices.findIndex(x => x.id === kept));
-  $('voice').hidden = !voices.length;
+  $('voice').hidden = !voices.length; if (voices.length) $('noVoice').hidden = true;
 }
 if (synth) { pickVoice(); synth.addEventListener?.('voiceschanged', pickVoice); }
+// No voice here? Say so and show the way out, instead of quietly hiding the button.
+function noVoice() {
+  if (synth && !voices.length) pickVoice();
+  if (voices.length) return;
+  const { android, inApp } = browserKind(navigator.userAgent), way = $('outside');
+  $('noVoiceText').textContent = inApp ? `I can’t speak here, because you opened this inside another app. ${android ? 'Open it in your own browser to hear me. If the button does nothing, tap the menu at the top and pick “Open in browser”.' : 'To hear me, tap the menu and pick “Open in browser”.'}` : 'This browser hasn’t given me a voice, so I can’t read answers aloud. You can still read them here.';
+  way.hidden = !(android && inApp); if (!way.hidden) way.href = outsideLink(location.href);
+  $('noVoice').hidden = false;
+}
+setTimeout(noVoice, synth ? 2500 : 0);
 function aloud(text) {
   if (!reading_aloud || !voices.length) return false;
   synth.cancel();
@@ -144,6 +155,15 @@ function helper(due) {
     b.onclick = () => { asked = k; chatting = false; goTo(); $('found').hidden = true; helper(due); document.querySelector(`[data-ask="${k}"]`)?.focus({ preventScroll: true }); $('helper').scrollIntoView({ block: 'nearest', behavior: 'smooth' }); };
     return b;
   }));
+  const p = el('button', '', 'What do common repairs cost?'); p.onclick = showPrices; $('asks').append(p);
+}
+// The whole price list in one go
+function showPrices() {
+  const src = el('a', '', 'See the source'); src.href = SOURCE; src.target = '_blank'; src.rel = 'noopener noreferrer';
+  chatting = true; asked = ''; goTo(); document.querySelectorAll('[data-ask]').forEach(b => b.setAttribute('aria-pressed', 'false'));
+  speak('Here are rough prices for ten common jobs. They’re a guide, not a quote, so ask two or three garages.');
+  $('found').replaceChildren(el('div', 'hit', el('h3', '', 'What common repairs cost'), el('ul', 'prices', ...PRICE_LIST.map(p => el('li', '', el('span', '', p.name), el('strong', '', p.price)))), el('p', 'small soft', priceFrom, src, '. For an ordinary family car. Ask for your price in writing, with VAT included.')));
+  $('found').hidden = false; $('helper').scrollIntoView({ block: 'start', behavior: 'smooth' });
 }
 // He looks the car over while he thinks, then the area he's talking about lights up.
 // It's a drawing: he can't see the real car, and the page says so.
