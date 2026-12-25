@@ -2,6 +2,7 @@ import { BY_ID, RESULTS, readSheet, readCodes, search, deadlines, nice, sortFaul
 import { fixedAnswer, redact, aboutAnswer, VERIFY } from './ai/rules.js';
 import { INSIDE_BY_ID, searchInside, webSearch } from './data/inside.js';
 import { nearFor, needsTow, TOW } from './near.js';
+import { CHECKED, PRICE, priceText } from './data/prices.js';
 import { CAUSES } from './data/causes.js';
 import { placesOf, placeOfWords, lineFor, vary } from './places.js';
 import { QUESTIONS, groupsOf, greet, answer, calendar } from './helper.js';
@@ -49,7 +50,7 @@ function faultCard(f) {
     b.onclick = () => { f.result = f.result === r ? '' : r; draw(); document.querySelector(`[data-key="${f.id + r}"]`)?.focus(); };
     pick.append(b);
   }
-  card.append(el('div', 'top', el('h3', '', i.name), rm), el('p', `who ${i.who}`, f.note ? `${WHO[i.who]} · ${f.note[0].toUpperCase()}${f.note.slice(1)}` : WHO[i.who]), el('p', '', i.means), el('p', '', el('strong', '', 'What to do: '), i.todo), ...causeList(f.id), pick);
+  card.append(el('div', 'top', el('h3', '', i.name), rm), el('p', `who ${i.who}`, f.note ? `${WHO[i.who]} · ${f.note[0].toUpperCase()}${f.note.slice(1)}` : WHO[i.who]), el('p', '', i.means), el('p', '', el('strong', '', 'What to do: '), i.todo), ...causeList(f.id), ...priceBox(f.id), pick);
   if (i.who !== 'garage') {
     const box = el('input'), row = el('label', 'mine', box, 'I’ll fix this one myself');
     box.type = 'checkbox'; box.checked = !!f.mine; box.dataset.key = f.id + 'mine';
@@ -172,6 +173,11 @@ function causeList(id) {
   got.sources.filter(s => /^https:\/\//.test(s.url)).forEach((s, n) => { const a = el('a', '', s.site); a.href = s.url; a.target = '_blank'; a.rel = 'noopener noreferrer'; from.append(...(n ? [n === got.sources.length - 1 ? ' and ' : ', '] : []), a); });
   return got.causes.length ? [el('div', 'causes', el('p', '', el('strong', '', 'What usually causes it:')), el('ol', '', ...got.causes.map(c => el('li', '', c))), from)] : [from];
 }
+// A rough price, only for common jobs we could check. Never from the AI.
+function priceBox(id) {
+  const t = priceText(id); if (!t) return [];
+  return [el('div', 'cost', el('p', '', el('strong', '', 'What it might cost: '), t), el('p', 'small soft', `A guide, not a quote, for an ordinary family car. Checked ${CHECKED}. Dublin and main dealers are usually dearer. Get the price in writing with VAT.`))];
+}
 function insideCard(t) {
   const look = el('a', 'btn', 'Look it up online'); look.href = webSearch(t); look.target = '_blank'; look.rel = 'noopener noreferrer';
   look.setAttribute('aria-label', `Look up ${t.name.toLowerCase()} online, opens DuckDuckGo in a new tab`);
@@ -193,7 +199,7 @@ function showFound(items, tow = false) {
     const done = () => { b.textContent = 'On your list'; b.disabled = true; }; if (on()) done();
     b.setAttribute('aria-label', `Add ${i.name} to my list`);
     b.onclick = () => { dropExample(); if (!on()) state.faults.push({ id: i.id, result: '' }); about = signature(); draw(); done(); };
-    return el('div', 'hit', el('h3', '', i.name), el('p', '', i.means), ...causeList(id), el('p', '', el('strong', '', 'What to do: '), i.todo), b);
+    return el('div', 'hit', el('h3', '', i.name), el('p', '', i.means), ...causeList(id), el('p', '', el('strong', '', 'What to do: '), i.todo), ...priceBox(id), b);
   }), ...(tow ? [nearCard(TOW)] : items.length ? [nearCard(nearFor(items[0]))] : []));
 }
 $('chat').onsubmit = async e => {
@@ -225,8 +231,9 @@ $('chat').onsubmit = async e => {
       const web = await lookUpCauses(first); if (web) looked.set(first, web);
     }
     const searched = looked.has(first) ? 'I looked it up, and the usual causes are below.' : got.items.some(id => CAUSES.get(id)?.causes.length || INSIDE_BY_ID.has(id)) ? 'I went through my notes, and the usual causes are below.' : '';
+    const rough = /\b(cost|price|how much|dear|expensive|cheap)/i.test(question) && got.items.some(id => PRICE.has(id)) ? 'There’s a rough price below too.' : '';
     const end = got.from === 'ai' && (got.items.length || !/\b(garage|mechanic|only know)/i.test(say)) ? VERIFY : '';
-    reply([vary(say, trips), searched, got.ask, end].filter(Boolean).join(' '), got.items, got.items.length ? placesOf(got.items) : guess);
+    reply([vary(say, trips), searched, rough, got.ask, end].filter(Boolean).join(' '), got.items, got.items.length ? placesOf(got.items) : guess);
   } catch (err) {
     // The AI is off, busy or out of reach, so use the word search instead
     const inside = searchInside(question), near = inside.length ? inside : search(question).slice(0, 3).map(i => i.id);
