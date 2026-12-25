@@ -240,7 +240,10 @@ $('chat').onsubmit = async e => {
   const stop = new AbortController(), timer = setTimeout(() => stop.abort(), 20000);
   try {
     const mine = state.example ? [] : state.faults.map(({ id, result }) => ({ id, result }));
-    const r = await fetch(AI, { method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'omit', signal: stop.signal, body: JSON.stringify({ question, faults: mine, codes: state.example ? [] : state.codes, history: past }) });
+    const send = () => fetch(AI, { method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'omit', signal: stop.signal, body: JSON.stringify({ question, faults: mine, codes: state.example ? [] : state.codes, history: past }) });
+    let r = await send();
+    // The AI sometimes trips once, so give it one more go before falling back
+    if (r.status === 502 || r.status === 503) { await new Promise(go => setTimeout(go, 1000)); r = await send(); }
     const got = await r.json();
     if (!r.ok) throw new Error(got.error);
     await new Promise(go => setTimeout(go, Math.max(0, 1800 - (Date.now() - began))));
