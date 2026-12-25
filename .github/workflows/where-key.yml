@@ -5,11 +5,11 @@ jobs:
   look:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
-          GH_KEY: ${{ secrets.SEARCH_KEY }}
+      - env: { T: "${{ secrets.CF_API_TOKEN }}" }
         run: |
-          echo "OUT github secret SEARCH_KEY: ${GH_KEY:+present}"
-          for w in garage-agent-ai garage-agent garage-agent-api pg1-lifeline; do echo "OUT worker $w: $(npx --yes wrangler@4 secret list --name $w --format json 2>&1 | grep -o '"name": *"[^"]*"' | tr '\n' ' ')"; done
-          echo "OUT stores: $(npx wrangler@4 secrets-store store list --remote 2>&1 | sed -E "s#[0-9a-f]{32}#[id]#g" | tail -12 | tr '\n' ' ')"
+          A=https://api.cloudflare.com/client/v4; H="Authorization: Bearer $T"
+          ID=$(curl -s -H "$H" $A/accounts | jq -r '.result[0].id'); echo "::add-mask::$ID"
+          for w in $(curl -s -H "$H" $A/accounts/$ID/workers/scripts | jq -r '.result[].id'); do echo "OUT worker $w: $(curl -s -H "$H" $A/accounts/$ID/workers/scripts/$w/secrets | jq -r '[.result[]?.name]|join(" ")')"; done
+          curl -s -H "$H" $A/accounts/$ID/secrets_store/stores > s.json; echo "OUT stores: $(jq -c '{success,errors:[.errors[]?.message],names:[.result[]?.name]}' s.json)"
+          for s in $(jq -r '.result[]?.id' s.json); do echo "OUT store secrets: $(curl -s -H "$H" $A/accounts/$ID/secrets_store/stores/$s/secrets | jq -c '[.result[]?|{name,scopes,status}]')"; done
+          echo "OUT pages: $(curl -s -H "$H" $A/accounts/$ID/pages/projects | jq -c '[.result[]?|{name,vars:(.deployment_configs.production.env_vars//{}|keys)}]')"
