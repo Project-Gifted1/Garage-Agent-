@@ -7,10 +7,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
           GH_KEY: ${{ secrets.SEARCH_KEY }}
         run: |
           echo "OUT github secret SEARCH_KEY: ${GH_KEY:+present}"
-          for w in garage-agent-ai garage-agent garage-agent-api pg1-lifeline; do echo "OUT worker $w: $(npx --yes wrangler@4 secret list --name $w --format json 2>/dev/null | grep -o '"name": *"[^"]*"' | tr '\n' ' ')"; done
-          echo "OUT stores: $(npx wrangler@4 secrets-store store list --remote 2>&1 | grep -viE 'account|token' | tail -8 | tr '\n' ' ')"
+          for w in garage-agent-ai garage-agent garage-agent-api pg1-lifeline; do echo "OUT worker $w: $(npx --yes wrangler@4 secret list --name $w --format json 2>&1 | grep -o '"name": *"[^"]*"' | tr '\n' ' ')"; done
+          echo "OUT stores: $(npx wrangler@4 secrets-store store list --remote 2>&1 | sed -E "s#[0-9a-f]{32}#[id]#g" | tail -12 | tr '\n' ' ')"
