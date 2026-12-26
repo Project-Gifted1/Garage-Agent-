@@ -117,5 +117,5 @@ export const ITEMS = [
 ['8.1.1','Exhaust noise','The exhaust is too loud.','Usually a hole or a missing silencer.','garage','noise suppression'],
 ['8.2.1','Petrol emissions','The exhaust gases, or the emissions equipment, didn’t meet the limit.','Ask for the fault code and the readings. Don’t buy a new catalytic converter until the cause is found.','garage','positive ignition emissions lambda'],
 ['8.2.2','Diesel smoke','There’s too much smoke, or a problem with the diesel filter.','Ask for the reading and any fault code. Removing the filter (DPF) isn’t the answer: it’s a fail too.','garage','compression ignition emissions smoke opacity'],
-['8.4.1','Leaks','Oil, coolant or another fluid is leaking.','Find the source before replacing parts.','garage','fluid leaks']
+['8.4.1','Leaks','Oil, coolant or another fluid is leaking.','If it could be brake fluid or fuel, don’t drive the car. Otherwise, find the source before replacing parts.','garage','fluid leaks']
 ].map(([id, name, means, todo, who, words]) => ({ id, name, means, todo, who, words }));
