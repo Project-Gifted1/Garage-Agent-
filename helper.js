@@ -39,10 +39,13 @@ export function answer(q, { faults, codes = [], due = null }) {
     const risky = sorted.filter(f => '125'.includes(f.id[0]));
     return `Nothing on this list is marked dangerous, but check your report. I can’t see the car, so I can’t tell you it’s fine to drive.${risky.length ? ` Ask a garage about the ${list(risky.map(nameOf))} before you go anywhere.` : ''}`;
   }
-  if (q === 'cost') return `A retest is €40, or free if it doesn’t need the test lane. Your report shows which.${due && due.daysLeft >= 0 ? ` Have it done by ${nice(due.doneBy)}, or it’s a full test at €60.` : ' Leave it longer than 30 days and it’s a full test at €60.'}`;
+  if (q === 'cost') return `A retest is ${retestFee()}, or free if it doesn’t need the test lane. Your report shows which.${due && due.daysLeft >= 0 ? ` Have it done by ${nice(due.doneBy)}, or it’s a full test at €60.` : ' Leave it longer than 30 days and it’s a full test at €60.'}`;
   if (q === 'fair') return 'Send the same list to two or three garages and ask for the total with VAT in writing. Ask to see the fault on the car, and say no extra work without a call first.';
   return '';
 }
+
+// RSA, 14 December 2026: the retest goes from €40 to €45 on 1 January 2027
+export const retestFee = (now = Date.now()) => now < Date.UTC(2027, 0, 1) ? '€40 (€45 from 1 January 2027)' : '€45';
 
 // A calendar entry for the retest deadline, with a reminder a week before
 export function calendar(due) {

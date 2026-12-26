@@ -6,6 +6,7 @@ import { INSIDE, searchInside, webSearch } from '../data/inside.js';
 import { placeOf, placesOf, placeOfWords, lineFor, vary } from '../places.js';
 import { aboutAnswer, fixedAnswer, allowed, VERIFY } from '../ai/rules.js';
 import { parse, SYSTEM } from '../ai/worker.js';
+import { retestFee } from '../helper.js';
 
 const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8'), css = readFileSync(new URL('../style.css', import.meta.url), 'utf8');
 test('every fault and topic leads to a spot that is drawn and can light up', () => {
@@ -22,7 +23,8 @@ test('he goes to the right place', () => {
 });
 test('cabin questions find the right topic', () => {
   for (const [q, want] of [['my air con is not blowing cold', 'aircon'], ['the heater only blows cold air', 'heater'], ['fan only works on number 4', 'fan'], ['touchscreen is frozen', 'screen'], ['the drivers window won’t go up', 'windows'], ['key fob stopped working', 'fob'], ['battery keeps going flat', 'flat'], ['battery light is on', 'charge'], ['car won’t start', 'nostart'], ['usb port is dead', 'sockets'], ['interior light stays on', 'cabin'], ['heated seat not working', 'seats'], ['parking sensors keep beeping', 'camera'], ['central locking is broken', 'locks']]) assert.ok(searchInside(q).includes(want), `${q}: ${searchInside(q)}`);
-  assert.deepEqual(searchInside('windscreen is cracked'), []);
+  for (const q of ['windscreen is cracked', 'seatbelt won’t retract', 'seat-belt beep', 'airbag light on the dash', 'wheels lock when I brake', 'anti-lock light is on', 'beeping when braking', 'steering lock is stuck', 'lost my locking wheel nut']) assert.deepEqual(searchInside(q), [], q);
+  for (const [q, want] of [['sunroof drain is leaking', 'windows'], ['the key won’t turn in the ignition', 'nostart'], ['lost my car key', 'fob'], ['constant beeping when reversing', 'camera']]) assert.deepEqual(searchInside(q), [want], q);
   assert.match(webSearch(INSIDE[0]), /^https:\/\/duckduckgo\.com\/\?q=car%20air/);
 });
 test('he knows who he is, and does not hijack car questions', () => {
@@ -43,4 +45,7 @@ test('the AI can pick cabin topics, and the guide keeps our rules', () => {
 test('answers do not all open the same way', () => {
   assert.equal(vary('Ah yeah, that could be the pads.', 0), 'That could be the pads.'); assert.equal(vary('Ah, that could be the pads.', 1), 'Right so. That could be the pads.');
   for (const t of ['It could be the pads.', 'Often it’s a fuse.', 'A leak, maybe.']) assert.equal(vary(t, 1), t);
+});
+test('the retest fee changes by itself on 1 January 2027', () => {
+  assert.match(retestFee(Date.UTC(2026, 11, 31)), /€40 \(€45 from 1 January 2027\)/); assert.equal(retestFee(Date.UTC(2027, 0, 1)), '€45'); assert.match(html, /€45 from 1 January 2027/);
 });
