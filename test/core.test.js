@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readSheet, readCodes, search, deadlines, garageMessage, ITEMS } from '../core.js';
+import { BY_ID, searchPart, readSheet, readCodes, search, deadlines, garageMessage, ITEMS } from '../core.js';
 import { QUESTIONS, groupsOf, greet, answer, calendar } from '../helper.js';
 import worker from '../worker.js';
 const ids = t => readSheet(t).faults.map(f => f.id);
@@ -93,4 +93,10 @@ test('callback never returns a token or allows other sites', async () => {
     const r = await ask('/oauth/callback?code=a&state=x', { Cookie: '__Host-ga_state=x' }), t = await r.text();
     assert.equal(r.status, 200); assert.doesNotMatch(t, /SECRET|CARID/); assert.equal(r.headers.get('access-control-allow-origin'), null);
   } finally { globalThis.fetch = real; }
+});
+test('with the AI off, a question about a part still finds that part', () => {
+  const some = 'x'.repeat(300);
+  for (const [q, want] of [['wheels lock when I brake', '1.1.13'], ['beeping when braking', '1.1.13'], ['seat-belt warning', '7.1.2'], ['tyre has cracks', '5.2.3'], ['steering lock is stuck', '7.3'], ['lost my locking wheel nut', '5.2.1'], ['handbrake won’t hold', '1.4.2'], ['my exhaust is blowing', '6.1.2'], ['headlight is out', '4.1.1'], ['brake light is out', '4.3.1']]) assert.equal(searchPart(q)[0], want, q);
+  assert.deepEqual(searchPart('hello there'), []); assert.deepEqual(searchPart(some), []);
+  for (const q of ['brake', 'tyre', 'airbag', 'leak', 'steering', 'exhaust', 'seat-belt', 'wheel nut', 'shocks', 'ball joint', 'wheel bearing', 'abs', 'brake fluid', 'headlight']) for (const id of searchPart(q)) assert.ok(BY_ID.has(id), id);
 });
