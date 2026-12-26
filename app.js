@@ -1,4 +1,4 @@
-import { BY_ID, RESULTS, readSheet, readCodes, search, deadlines, nice, sortFaults, garageMessage } from './core.js';
+import { BY_ID, RESULTS, readSheet, readCodes, search, searchPart, deadlines, nice, sortFaults, garageMessage } from './core.js';
 import { fixedAnswer, redact, aboutAnswer, VERIFY } from './ai/rules.js';
 import { INSIDE_BY_ID, searchInside, webSearch } from './data/inside.js';
 import { nearFor, needsTow, TOW } from './near.js';
@@ -260,7 +260,7 @@ $('chat').onsubmit = async e => {
     reply([vary(say, trips), searched, rough, got.ask, end].filter(Boolean).join(' '), got.items, got.items.length ? placesOf(got.items) : guess);
   } catch (err) {
     // The AI is off, busy or out of reach, so use the word search instead
-    const inside = searchInside(question), near = inside.length ? inside : search(question).slice(0, 3).map(i => i.id);
+    const inside = searchInside(question), found = inside.length ? inside : search(question).slice(0, 3).map(i => i.id), near = found.length ? found : searchPart(question);
     reply(near.length ? 'I can’t answer in my own words right now, but this is the closest match. ' + VERIFY : err.message === 'slow_down' ? 'Give me a minute, that’s a lot of questions. The buttons below still work.' : 'I can’t answer that right now. Try one word, like “brakes”, or use the buttons below.', near);
   } finally { clearTimeout(timer); waiting = false; $('send').disabled = false; }
 };

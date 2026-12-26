@@ -62,6 +62,14 @@ export function search(q) {
   }).filter(x => x[0]).sort((a, b) => b[0] - a[0]).map(x => x[1]).slice(0, 8);
 }
 
+// When the AI is off and a whole sentence matches nothing, go by the part it names. First match wins.
+const PARTS = [
+  [/hand ?brake|parking brake/, ['1.4.2', '1.1.15', '1.4.1']], [/anti-?lock|\babs\b/, ['1.6']], [/brake light/, ['4.3.1']], [/brake fluid/, ['1.8', '1.1.11', '1.1.12']], [/\bbrak(e|es|ing)\b/, ['1.1.13', '1.1.16', '1.2.1']],
+  [/air ?bag/, ['7.1.6', '7.1.5']], [/seat ?-?belt/, ['7.1.2', '7.1.4', '7.1.1']], [/steering lock/, ['7.3', '2.2.2']], [/wheel nut|locking nut|locking wheel/, ['5.2.1']], [/\bty(re|er)s?\b|\btread\b/, ['5.2.3']],
+  [/steering|track rod/, ['2.1.3', '2.1.5', '2.3']], [/exhaust|silencer/, ['6.1.2', '8.1.1']], [/head ?(light|lamp)|dipped beam/, ['4.1.1', '4.1.2']], [/\bleak/, ['8.4.1']], [/shock absorber|\bshocks\b/, ['5.3.2']], [/wheel bearing/, ['5.1.3']], [/ball joint/, ['5.3.4']]
+];
+export const searchPart = q => { const t = q.toLowerCase().replace(/[’`]/g, "'"); return (PARTS.find(([re]) => re.test(t)) || [0, []])[1]; };
+
 // Dates are handled as plain calendar days so clock changes can't move them.
 const day = iso => { const [y, m, d] = iso.split('-').map(Number); return Date.UTC(y, m - 1, d); };
 export function deadlines(testIso, todayIso) {
