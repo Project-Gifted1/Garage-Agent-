@@ -161,7 +161,7 @@ button:disabled{opacity:.75}
 .w-sign{display:none}
 }
 @media(min-width:640px) and (max-width:1099px){.scene{grid-template-columns:150px 1fr}}
-@media(min-width:1100px){.w-car{transform:translate(520px,-28px) scale(1.12)}.workshop .w-lift{display:none}}
+@media(min-width:1100px){.w-car,.v-back{transform:translate(520px,-28px) scale(1.12)}.workshop .w-lift{display:none}}
 .w-steam circle{transform-box:fill-box;transform-origin:center;opacity:0;animation:steam 3s ease-out infinite}
 .w-steam circle:nth-child(2){animation-delay:1s}.w-steam circle:nth-child(3){animation-delay:2s}
 @keyframes steam{0%{opacity:0;transform:translateY(4px) scale(.6)}25%{opacity:.75}100%{opacity:0;transform:translateY(-34px) scale(1.7)}}
@@ -184,14 +184,15 @@ button:disabled{opacity:.75}
 @media(max-width:1099px){.scene{min-height:250px}}
 @media(prefers-reduced-motion:reduce){.mech.checking{transform:none}}
 .made{margin:20px 0 0;color:var(--ink);font-weight:600;font-size:1.15rem;-webkit-text-stroke:.3px var(--ink)}
-/* Four places to look: the front, inside, a wheel, underneath */
+/* Five places to look: the front, the back, inside, a wheel, underneath */
 .workshop{overflow:visible}
 .view{visibility:hidden;opacity:0;transition:opacity .35s,visibility 0s .35s}
-.at-inside .v-inside,.at-wheel .v-wheel,.at-under .v-under{visibility:visible;opacity:1;transition:opacity .35s}
-.w-car{transition:opacity .3s}.at-under .w-car,.at-wheel .w-car,.at-inside .w-car{opacity:0;visibility:hidden}
+.at-back .v-back,.at-inside .v-inside,.at-wheel .v-wheel,.at-under .v-under{visibility:visible;opacity:1;transition:opacity .35s}
+.w-car{transition:opacity .3s}.at-back .w-car,.at-under .w-car,.at-wheel .w-car,.at-inside .w-car{opacity:0;visibility:hidden}
 .k-plate,.k-glass{stroke-width:5}
-.on-plate .k-plate,.on-glass .k-glass,.on-lights .k-lights,.on-body .k-body,.on-engine .k-engine,.on-vents .k-vents,.on-dials .k-dials,.on-screen .k-screen,.on-clocks .k-clocks,.on-wheel .k-wheel,.on-pedals .k-pedals,.on-lever .k-lever,.on-window .k-window,.on-roof .k-roof,.on-seat .k-seat,.on-tyre .k-tyre,.on-brake .k-brake,.on-spring .k-spring,.on-exhaust .k-exhaust,.on-arms .k-arms,.on-floor .k-floor,.on-sump .k-sump{opacity:1;animation:spot 1.200s ease-in-out infinite}
+.on-stop .k-stop,.on-tail .k-tail,.on-rev .k-rev,.on-backplate .k-backplate,.on-backglass .k-backglass,.on-boot .k-boot,.on-bumper .k-bumper,.on-plate .k-plate,.on-glass .k-glass,.on-lights .k-lights,.on-body .k-body,.on-engine .k-engine,.on-vents .k-vents,.on-dials .k-dials,.on-screen .k-screen,.on-clocks .k-clocks,.on-wheel .k-wheel,.on-pedals .k-pedals,.on-lever .k-lever,.on-window .k-window,.on-roof .k-roof,.on-seat .k-seat,.on-tyre .k-tyre,.on-brake .k-brake,.on-spring .k-spring,.on-exhaust .k-exhaust,.on-arms .k-arms,.on-floor .k-floor,.on-sump .k-sump{opacity:1;animation:spot 1.200s ease-in-out infinite}
 .view .spot,.m-seat .spot{fill:#ffd21f2b}
+.on-stop .l-stop,.on-bumper .l-fog{fill:#ff4d3d}.on-rev .l-rev,.on-backplate .l-plate{fill:#fff}.on-tail .l-turn{fill:#ffc13d}
 .hub{opacity:0;transition:opacity .3s}.on-brake .hub,.on-spring .hub{opacity:1}
 .tyre-on{transition:opacity .4s}.on-brake .tyre-on,.on-spring .tyre-on{opacity:0}
 .air{opacity:0}.on-vents .air,.on-dials .air{opacity:.9;animation:blow 1.400s ease-in-out infinite}
