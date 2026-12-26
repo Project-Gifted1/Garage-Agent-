@@ -5,7 +5,7 @@ import { nearFor, needsTow, TOW } from './near.js';
 import { browserKind, outsideLink } from './browser.js';
 import { PRICE, PRICE_LIST, SOURCE, priceFrom, priceText } from './data/prices.js';
 import { CAUSES } from './data/causes.js';
-import { placesOf, placeOfWords, lineFor, vary } from './places.js';
+import { placesOf, placeOfWords, facing, lineFor, vary } from './places.js';
 import { QUESTIONS, groupsOf, greet, answer, calendar } from './helper.js';
 const $ = id => document.getElementById(id);
 // Text only ever goes in as text, so nothing typed or read from a photo can run as code.
@@ -129,7 +129,7 @@ function walkTo(n) {
   const all = stops(), s = all[n]; walk = s ? n : -1;
   $('walk').hidden = !s; $('asks').hidden = !!s; $('tour').hidden = !!s || !all.length; $('chat').hidden = !!s; $('found').hidden = true;
   if (!s) return;
-  chatting = true; asked = ''; goTo(placesOf(s.ids), false, true);
+  chatting = true; asked = ''; goTo(facing(placesOf(s.ids), s.note, true), false, true);
   const last = n === all.length - 1;
   $('walkNow').textContent = `${n + 1} of ${all.length}`; $('back').disabled = !n; $('next').textContent = last ? 'Finish' : 'Next';
   speak(`${s.name}${s.result ? `, ${NAMES[s.result].toLowerCase()}` : ''}${s.note ? `, ${s.note}` : ''}. ${s.result === 'dangerous' ? 'Don’t drive the car until this is fixed. ' : ''}${s.text}`);
@@ -177,6 +177,7 @@ function goTo(place, searching = false, stay = false) {
 
 // Questions typed in the driver's own words
 const AI = 'https://garage-agent-ai.gnfcw9w5rk.workers.dev/ask';
+const PRICED = /\b(cost|price|how much|dear|expensive|cheap)/i;
 const past = []; let waiting = false;
 // For faults without notes of our own, looks up the causes on motoring sites we chose. Null when search is off, busy or slow.
 async function lookUpCauses(id) {
@@ -228,7 +229,7 @@ $('chat').onsubmit = async e => {
   const question = redact($('q').value.trim());
   if (question.length < 2 || waiting) return;
   asked = ''; chatting = true; document.querySelectorAll('[data-ask]').forEach(b => b.setAttribute('aria-pressed', 'false'));
-  const reply = (text, items = [], where = placesOf(items)) => { goTo(where); speak(text); showFound(items, !items.length && needsTow(text)); past.push({ who: 'driver', text: question }, { who: 'mechanic', text }); past.splice(0, past.length - 4); $('q').value = ''; $('helper').scrollIntoView({ block: 'start', behavior: 'smooth' }); };
+  const reply = (text, items = [], where = facing(placesOf(items), question)) => { goTo(where); speak(text); showFound(items, !items.length && needsTow(text)); past.push({ who: 'driver', text: question }, { who: 'mechanic', text }); past.splice(0, past.length - 4); $('q').value = ''; $('helper').scrollIntoView({ block: 'start', behavior: 'smooth' }); };
   const code = readCodes(question)[0];
   const fixed = fixedAnswer(question, state.faults);
   if (fixed) return reply(fixed, [], placeOfWords(question)); // danger comes first, with no show
@@ -247,17 +248,19 @@ $('chat').onsubmit = async e => {
     const got = await r.json();
     if (!r.ok) throw new Error(got.error);
     await new Promise(go => setTimeout(go, Math.max(0, 1800 - (Date.now() - began))));
+    // He doesn't always name the part, so a price question goes by the part the driver named
+    if (!got.items.length && PRICED.test(question)) got.items = searchPart(question).filter(id => PRICE.has(id)).slice(0, 1);
     const say = got.say || (got.items.length ? 'Here’s the closest match from the NCT list.' : 'I’m not sure about that one. Tell me what you see, hear or feel.');
     // The usual causes come before he sends anyone to a mechanic: our notes first, a search if we have none
     const first = got.from === 'ai' && got.items[0], bare = first && !looked.has(first) && !CAUSES.has(first) && !INSIDE_BY_ID.has(first);
     if (bare) {
-      goTo(placesOf(got.items), true); $('says').textContent = `${vary(say, trips)} Hang on, let me see what usually causes that.`;
+      goTo(facing(placesOf(got.items), question), true); $('says').textContent = `${vary(say, trips)} Hang on, let me see what usually causes that.`;
       const web = await lookUpCauses(first); if (web) looked.set(first, web);
     }
     const searched = looked.has(first) ? 'I looked it up, and the usual causes are below.' : got.items.some(id => CAUSES.get(id)?.causes.length || INSIDE_BY_ID.has(id)) ? 'I went through my notes, and the usual causes are below.' : '';
-    const rough = /\b(cost|price|how much|dear|expensive|cheap)/i.test(question) && got.items.some(id => PRICE.has(id)) ? 'There’s a rough price below too.' : '';
+    const rough = PRICED.test(question) && got.items.some(id => PRICE.has(id)) ? 'There’s a rough price below too.' : '';
     const end = got.from === 'ai' && (got.items.length || !/\b(garage|mechanic|only know)/i.test(say)) ? VERIFY : '';
-    reply([vary(say, trips), searched, rough, got.ask, end].filter(Boolean).join(' '), got.items, got.items.length ? placesOf(got.items) : guess);
+    reply([vary(say, trips), searched, rough, got.ask, end].filter(Boolean).join(' '), got.items, got.items.length ? undefined : guess);
   } catch (err) {
     // The AI is off, busy or out of reach, so use the word search instead
     const inside = searchInside(question), found = inside.length ? inside : search(question).slice(0, 3).map(i => i.id), near = found.length ? found : searchPart(question);
