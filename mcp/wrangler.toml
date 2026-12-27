@@ -1,0 +1,28 @@
+name = "garage-agent-mcp"
+main = "worker.js"
+compatibility_date = "2026-06-01"
+workers_dev = true
+preview_urls = false
+
+[observability]
+enabled = false
+
+# 60 calls a minute from one address
+[[ratelimits]]
+name = "LIMIT"
+namespace_id = "4101"
+simple = { limit = 60, period = 60 }
+
+[vars]
+MCP_ON = "false"
+
+# A separate copy for trying it before it opens
+[env.test]
+name = "garage-agent-mcp-test"
+workers_dev = true
+[[env.test.ratelimits]]
+name = "LIMIT"
+namespace_id = "4102"
+simple = { limit = 60, period = 60 }
+[env.test.vars]
+MCP_ON = "true"

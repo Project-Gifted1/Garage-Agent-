@@ -1,0 +1,27 @@
+name: Deploy the version for AI assistants
+# By hand only. "test" is a separate copy; "live" stays closed until MCP_ON is "true" in mcp/wrangler.toml.
+on:
+  workflow_dispatch:
+    inputs:
+      where:
+        type: choice
+        options: [test, live]
+        default: test
+permissions:
+  contents: read
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+      TO: ${{ inputs.where == 'test' && 'test' || '' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: node --test
+      - run: npm i --no-save wrangler@4 >/dev/null 2>&1; npx wrangler --version
+      - run: |
+          set -o pipefail
+          npx wrangler deploy -c mcp/wrangler.toml --env="$TO" 2>&1 | grep -viE 'account|token'
