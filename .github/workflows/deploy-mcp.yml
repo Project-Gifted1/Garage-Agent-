@@ -25,3 +25,6 @@ jobs:
       - run: |
           set -o pipefail
           npx wrangler deploy -c mcp/wrangler.toml --env="$TO" 2>&1 | grep -viE 'account|token'
+      - name: Ask the test copy real questions
+        if: inputs.where == 'test'
+        run: sleep 10; node mcp/smoke.mjs https://garage-agent-mcp-test.gnfcw9w5rk.workers.dev limit
