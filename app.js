@@ -6,11 +6,12 @@ import { browserKind, outsideLink } from './browser.js';
 import { PRICE, PRICE_LIST, SOURCE, priceFrom, priceText } from './data/prices.js';
 import { CAUSES } from './data/causes.js';
 import { placesOf, placeOfWords, facing, lineFor, vary } from './places.js';
+import { READY, READY_SOURCE, TICKS, wantsReady } from './data/ready.js';
 import { QUESTIONS, groupsOf, greet, answer, calendar } from './helper.js';
 const $ = id => document.getElementById(id);
 // Text only ever goes in as text, so nothing typed or read from a photo can run as code.
 const el = (tag, cls, ...kids) => { const n = document.createElement(tag); if (cls) n.className = cls; n.append(...kids); return n; };
-const state = { faults: [], codes: [], example: false };
+const state = { faults: [], codes: [], example: false, before: false }; // before: the list is for a test that hasn't happened yet
 const WHO = { you: 'You could fix this yourself', either: 'You might fix this yourself', garage: 'Garage job' };
 const NAMES = { minor: 'Advisory', major: 'Major', dangerous: 'Dangerous' };
 const today = () => { const d = new Date(); return [d.getFullYear(), String(d.getMonth() + 1).padStart(2, '0'), String(d.getDate()).padStart(2, '0')].join('-'); };
@@ -51,7 +52,7 @@ function faultCard(f) {
     b.onclick = () => { f.result = f.result === r ? '' : r; draw(); document.querySelector(`[data-key="${f.id + r}"]`)?.focus(); };
     pick.append(b);
   }
-  card.append(el('div', 'top', el('h3', '', i.name), rm), el('p', `who ${i.who}`, f.note ? `${WHO[i.who]} · ${f.note[0].toUpperCase()}${f.note.slice(1)}` : WHO[i.who]), el('p', '', i.means), el('p', '', el('strong', '', 'What to do: '), i.todo), ...causeList(f.id), ...priceBox(f.id), pick);
+  card.append(el('div', 'top', el('h3', '', i.name), rm), el('p', `who ${i.who}`, f.note ? `${WHO[i.who]} · ${f.note[0].toUpperCase()}${f.note.slice(1)}` : WHO[i.who]), el('p', '', i.means), el('p', '', el('strong', '', 'What to do: '), i.todo), ...causeList(f.id), ...priceBox(f.id), ...(state.before ? [] : [pick]));
   if (i.who !== 'garage') {
     const box = el('input'), row = el('label', 'mine', box, 'I’ll fix this one myself');
     box.type = 'checkbox'; box.checked = !!f.mine; box.dataset.key = f.id + 'mine';
@@ -139,18 +140,66 @@ function endWalk(done) {
   speak(done ? `That’s the lot, ${all.length} ${all.length === 1 ? 'thing' : 'things'} to sort. ${bad ? 'Leave the car where it is until the dangerous one is fixed. ' : ''}The message for garages is ready below. ${VERIFY}` : 'No bother. What would you like to know?');
   document.querySelector('[data-walk]')?.focus({ preventScroll: true });
 }
-$('next').onclick = () => walk + 1 < stops().length ? walkTo(walk + 1) : endWalk(true);
-$('back').onclick = () => walkTo(Math.max(0, walk - 1));
-$('stopWalk').onclick = () => endWalk(false);
-const signature = () => JSON.stringify([state.faults.map(f => [f.id, f.result]), state.codes]);
+$('next').onclick = () => prep >= 0 ? (prep + 1 < READY.length ? prepTo(prep + 1) : endPrep(true)) : walk + 1 < stops().length ? walkTo(walk + 1) : endWalk(true);
+$('back').onclick = () => prep >= 0 ? prepTo(Math.max(0, prep - 1)) : walkTo(Math.max(0, walk - 1));
+$('stopWalk').onclick = () => prep >= 0 ? endPrep(false) : endWalk(false);
+
+// "Before your NCT": the same walk round the car, with things to tick off. Ticks stay on this device.
+let prep = -1;
+const ticked = new Set();
+try { for (const id of JSON.parse(localStorage.getItem('ready') || '[]')) if (TICKS.some(t => t.id === id)) ticked.add(id); } catch { /* private mode, or something odd in there */ }
+const keepTicks = () => { try { localStorage.setItem('ready', JSON.stringify([...ticked])); } catch { /* private mode */ } };
+const onList = id => state.faults.some(f => f.id === id);
+function tickRow(t) {
+  const box = el('input'), row = el('div', 'tick', el('label', '', box, el('span', '', t.text)));
+  box.type = 'checkbox'; box.checked = ticked.has(t.id);
+  box.onchange = () => { ticked[box.checked ? 'add' : 'delete'](t.id); keepTicks(); };
+  if (t.fix) {
+    const b = el('button', ''), name = BY_ID.get(t.fix).name;
+    const show = () => { b.textContent = onList(t.fix) ? 'On my list' : 'Needs fixing'; b.disabled = onList(t.fix); b.setAttribute('aria-label', onList(t.fix) ? `${name} is on my list` : `Needs fixing: add ${name.toLowerCase()} to my list`); };
+    show();
+    b.onclick = () => {
+      dropExample(); if (!state.faults.length && !state.codes.length) state.before = true;
+      if (!onList(t.fix)) state.faults.push({ id: t.fix, result: '' });
+      ticked.delete(t.id); box.checked = false; keepTicks(); about = signature(); draw(); $('found').querySelectorAll('.tick').forEach(r => r.refresh?.());
+    };
+    row.refresh = show; row.append(b);
+  }
+  return row;
+}
+const readySource = () => { const a = el('a', '', 'what NCTS asks for'); a.href = READY_SOURCE; a.target = '_blank'; a.rel = 'noopener noreferrer'; return el('p', 'small soft', 'Based on ', a, ' and the test’s item list. It covers what you can see at home, so it can’t promise a pass. Your ticks stay on this device.'); };
+function prepTo(n) {
+  if (walk >= 0) walkTo(-1);
+  const s = READY[n]; prep = n; chatting = true; asked = '';
+  $('walk').hidden = false; $('asks').hidden = $('tour').hidden = $('chat').hidden = true;
+  goTo({ view: s.view, spots: s.spots }, false, true);
+  $('walkNow').textContent = `${n + 1} of ${READY.length}: ${s.name}`; $('back').disabled = !n; $('next').textContent = n === READY.length - 1 ? 'Finish' : 'Next';
+  const on = el('button', 'main wide', n === READY.length - 1 ? 'Finish' : `Next: ${READY[n + 1].name.toLowerCase()}`);
+  on.onclick = () => { $('next').click(); $('next').focus({ preventScroll: true }); $('helper').scrollIntoView({ block: 'start', behavior: 'smooth' }); };
+  $('found').replaceChildren(el('div', 'hit ready', ...TICKS.filter(t => t.stop === s.id).map(tickRow), on)); $('found').hidden = false;
+  speak(s.say);
+}
+function endPrep(done) {
+  prep = -1; $('walk').hidden = true; $('asks').hidden = $('chat').hidden = false; goTo();
+  $('tour').hidden = !stops().length;
+  if (!done) { $('found').hidden = true; speak('No bother. Your ticks are saved for when you come back.'); return $('prep').focus({ preventScroll: true }); }
+  const left = TICKS.filter(t => !ticked.has(t.id) && !(t.fix && onList(t.fix))), fix = state.before ? state.faults.length : 0;
+  speak(`${left.length ? `${left.length} ${left.length === 1 ? 'thing' : 'things'} left to check.` : 'Every check is done.'}${fix ? ` ${fix} to fix first, and the message for garages is ready below.` : left.length ? '' : ' That gives you a good chance, but only the test can tell.'}`);
+  const again = el('button', '', 'Start the list again'); again.onclick = () => { ticked.clear(); keepTicks(); startPrep(); };
+  $('found').replaceChildren(el('div', 'hit ready', el('h3', '', left.length ? 'Still to check' : 'All checked'), ...left.map(tickRow), readySource(), again)); $('found').hidden = false;
+  $('helper').scrollIntoView({ block: 'start', behavior: 'smooth' });
+}
+function startPrep() { if (state.example) { dropExample(); about = signature(); draw(); } prepTo(0); $('next').focus({ preventScroll: true }); $('helper').scrollIntoView({ block: 'start', behavior: 'smooth' }); }
+$('prep').onclick = startPrep;
+const signature = () => JSON.stringify([state.faults.map(f => [f.id, f.result]), state.codes, state.before]);
 function helper(due) {
   const any = state.faults.length + state.codes.length > 0, view = { ...state, due };
   // A changed list gets a fresh answer, so an old one can't hide a dangerous fault
   const now = signature();
-  if (now !== about) { if (walk >= 0) walkTo(-1); goTo(); asked = ''; about = now; chatting = false; $('found').hidden = true; }
+  if (now !== about) { if (walk >= 0) walkTo(-1); if (prep >= 0) { prep = -1; $('walk').hidden = true; $('asks').hidden = $('chat').hidden = false; } goTo(); asked = ''; about = now; chatting = false; $('found').hidden = true; }
   if (!chatting) speak(asked ? answer(asked, view) : greet(view));
-  $('tour').hidden = !any || walk >= 0; $('tour').onclick = () => { walkTo(0); $('next').focus({ preventScroll: true }); $('helper').scrollIntoView({ block: 'start', behavior: 'smooth' }); };
-  $('asks').replaceChildren(...(any ? Object.entries(QUESTIONS) : []).map(([k, q]) => {
+  $('tour').hidden = !any || walk >= 0 || prep >= 0; $('tour').onclick = () => { walkTo(0); $('next').focus({ preventScroll: true }); $('helper').scrollIntoView({ block: 'start', behavior: 'smooth' }); };
+  $('asks').replaceChildren(...(any ? Object.entries(QUESTIONS) : []).filter(([k]) => !state.before || k === 'self' || k === 'fair').map(([k, q]) => {
     const b = el('button', '', q); b.setAttribute('aria-pressed', String(asked === k)); b.dataset.ask = k;
     b.onclick = () => { asked = k; chatting = false; goTo(); $('found').hidden = true; helper(due); document.querySelector(`[data-ask="${k}"]`)?.focus({ preventScroll: true }); $('helper').scrollIntoView({ block: 'nearest', behavior: 'smooth' }); };
     return b;
@@ -235,6 +284,7 @@ $('chat').onsubmit = async e => {
   if (fixed) return reply(fixed, [], placeOfWords(question)); // danger comes first, with no show
   const about_him = aboutAnswer(question);
   if (about_him) return reply(about_him, [], null);
+  if (wantsReady(question)) { $('q').value = ''; return startPrep(); }
   if (code && question.length < 9) { dropExample(); add([], [code]); return reply(`I’ve looked up ${code}. It’s on your list below.`); }
   waiting = true; $('send').disabled = true; const guess = placeOfWords(question, searchInside(question)); $('says').textContent = lineFor(guess.view, trips++); mood('checking'); goTo(guess, true);
   const began = Date.now(); $('found').hidden = true;
@@ -315,13 +365,14 @@ async function draw() {
   carMap();
   $('cal').hidden = !due || due.daysLeft < 0;
   const list = sortFaults(state.faults);
-  $('resTitle').textContent = state.example ? 'Example faults' : 'Your faults';
+  $('resTitle').textContent = state.example ? 'Example faults' : state.before ? 'To sort before your NCT' : 'Your faults';
   $('danger').hidden = !list.some(f => f.result === 'dangerous');
   $('nums').replaceChildren(
     number(list.length + state.codes.length, 'to look at'),
     number(list.filter(f => BY_ID.get(f.id).who === 'you').length, 'fix yourself'),
     number(list.filter(f => BY_ID.get(f.id).who !== 'you').length + state.codes.length, 'may need garage'),
-    number(due ? Math.max(0, due.daysLeft) : '–', 'days to retest'));
+    ...(state.before ? [] : [number(due ? Math.max(0, due.daysLeft) : '–', 'days to retest')]));
+  $('retest').hidden = state.before;
   $('faults').replaceChildren(...list.map(faultCard));
   const box = $('due'); box.className = 'notice';
   if (!due) box.replaceChildren(el('p', '', 'Add the date to see your retest deadline.'));
@@ -333,14 +384,14 @@ async function draw() {
       el('p', 'small soft', 'If your report shows a different date, go by the report.'));
     if (due.daysToBook < 5) box.className = 'notice warn';
   }
-  $('out').value = garageMessage({ faults: state.faults, codes: state.codes, car: $('car').value.trim(), due }) || 'Nothing to ask a garage about. You’re fixing it all yourself.';
+  $('out').value = garageMessage({ faults: state.faults, codes: state.codes, car: $('car').value.trim(), due, before: state.before }) || 'Nothing to ask a garage about. You’re fixing it all yourself.';
   $('nearby').href = nearFor('').url; $('nearby').hidden = !state.codes.length && !state.faults.some(f => !f.mine);
   $('wa').hidden = !state.codes.length && !state.faults.some(f => !f.mine); $('wa').href = `https://wa.me/?text=${encodeURIComponent($('out').value)}`;
   const out = $('out'); out.style.height = 'auto'; out.style.height = `${out.scrollHeight + 4}px`;
   const cards = await Promise.all(state.codes.map(codeCard));
   if (mine === turn) $('codes').replaceChildren(...cards);
 }
-function dropExample() { if (state.example) { state.faults = []; state.codes = []; state.example = false; $('date').value = ''; $('car').value = ''; } }
+function dropExample() { if (state.example) { state.before = false; state.faults = []; state.codes = []; state.example = false; $('date').value = ''; $('car').value = ''; } }
 function add(faults, codes) {
   for (const f of faults) if (!state.faults.some(x => x.id === f.id)) state.faults.push(f);
   for (const c of codes) if (!state.codes.includes(c)) state.codes.push(c);
@@ -396,7 +447,7 @@ async function readPhoto(file) {
       logger: m => { if (m.status === 'recognizing text') { $('busyText').textContent = 'Reading your report…'; $('bar').value = m.progress; } } })]);
     await worker.setParameters({ tessedit_pageseg_mode: '6', preserve_interword_spaces: '1' });
     const { data } = await worker.recognize(canvas), got = readSheet(data.text);
-    if (got.faults.length + got.codes.length) { dropExample(); add(got.faults, got.codes); showResults(); }
+    if (got.faults.length + got.codes.length) { dropExample(); state.before = false; add(got.faults, got.codes); showResults(); }
     else say('Couldn’t find any faults in that photo. Lay the page flat in good light and fill the picture with the Visual Defects part, or add the faults yourself below.');
   } catch (e) {
     say(e && e.message === 'photo' ? 'Couldn’t open that file. Use a photo or screenshot (JPG or PNG).' : 'Couldn’t read the photo on this device. Check your connection and try again, or add the faults yourself below.');
@@ -415,7 +466,7 @@ addEventListener('drop', e => { document.body.classList.remove('drop'); if (e.da
 addEventListener('paste', e => { const file = [...e.clipboardData.files][0]; if (file) { e.preventDefault(); scrollTo(0, 0); readPhoto(file); } });
 
 $('example').onclick = () => {
-  state.example = true; state.codes = ['P0420'];
+  state.example = true; state.before = false; state.codes = ['P0420'];
   state.faults = [{ id: '5.2.3', result: 'major' }, { id: '4.7.1', result: 'minor' }, { id: '4.1.2', result: 'major' }];
   const d = new Date(); d.setDate(d.getDate() - 4);
   $('date').value = [d.getFullYear(), String(d.getMonth() + 1).padStart(2, '0'), String(d.getDate()).padStart(2, '0')].join('-');
@@ -434,5 +485,5 @@ $('copy').onclick = async () => {
 if (!navigator.share) { $('share').hidden = true; $('copy').parentElement.className = 'stack'; }
 $('out').addEventListener('input', () => { $('wa').href = `https://wa.me/?text=${encodeURIComponent($('out').value)}`; });
 $('share').onclick = () => navigator.share({ text: $('out').value }).catch(() => {});
-$('clear').onclick = () => { past.length = 0; chatting = false; $('found').hidden = true; synth?.cancel(); state.faults = []; state.codes = []; state.example = false; $('date').value = ''; $('car').value = ''; $('copied').textContent = ''; draw(); scrollTo(0, 0); $('find').focus({ preventScroll: true }); };
+$('clear').onclick = () => { past.length = 0; chatting = false; $('found').hidden = true; synth?.cancel(); state.faults = []; state.codes = []; state.example = state.before = false; ticked.clear(); keepTicks(); $('date').value = ''; $('car').value = ''; $('copied').textContent = ''; draw(); scrollTo(0, 0); $('find').focus({ preventScroll: true }); };
 helper(null); mood('hello', 2600);

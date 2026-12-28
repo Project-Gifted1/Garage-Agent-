@@ -12,13 +12,13 @@ export function groupsOf(faults, codes = []) {
   return [...out].map(([g, fs]) => ({ g, name: g === 8 && codes.length ? 'Engine, exhaust and leaks' : GROUPS[g], faults: fs, danger: fs.some(f => f.result === 'dangerous') }));
 }
 
-export function greet({ faults, codes = [] }) {
+export function greet({ faults, codes = [], before = false }) {
   const n = faults.length + codes.length;
   if (!n) return 'How’s it going? Show me your NCT report, or ask about anything on the car, inside or out.';
   const bad = faults.filter(f => f.result === 'dangerous');
   if (bad.length) return `Leave the car where it is. ${bad.length === 1 ? 'One fault is' : `${bad.length} faults are`} marked dangerous: ${list(bad.map(nameOf))}.`;
   const mine = faults.filter(f => BY_ID.get(f.id).who === 'you').length;
-  return `${n === 1 ? 'One thing' : `${n} things`} to look at.${mine ? ` You could fix ${mine === n ? (n === 1 ? 'it' : 'them all') : mine === 1 ? 'one of them' : `${mine} of them`} yourself.` : ''} What would you like to know?`;
+  return `${n === 1 ? 'One thing' : `${n} things`} ${before ? 'to sort before your NCT' : 'to look at'}.${mine ? ` You could fix ${mine === n ? (n === 1 ? 'it' : 'them all') : mine === 1 ? 'one of them' : `${mine} of them`} yourself.` : ''} What would you like to know?`;
 }
 
 export function answer(q, { faults, codes = [], due = null }) {

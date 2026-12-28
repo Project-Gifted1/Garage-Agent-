@@ -84,7 +84,7 @@ export const nice = ms => new Date(ms).toLocaleDateString('en-IE', { weekday: 's
 const rank = f => (f.result ? RESULTS.indexOf(f.result) : 1) * 10 + ({ garage: 0, either: 1, you: 2 })[BY_ID.get(f.id).who];
 export const sortFaults = fs => [...fs].sort((a, b) => rank(a) - rank(b) || a.id.localeCompare(b.id, 'en', { numeric: true }));
 
-export function garageMessage({ faults, codes = [], car = '', due = null }) {
+export function garageMessage({ faults, codes = [], car = '', due = null, before = false }) {
   faults = faults.filter(f => !f.mine);
   const lines = sortFaults(faults).map(f => {
     const i = BY_ID.get(f.id);
@@ -93,7 +93,7 @@ export function garageMessage({ faults, codes = [], car = '', due = null }) {
   if (!lines.length && !codes.length) return '';
   const danger = faults.some(f => f.result === 'dangerous');
   return [
-    `Hi, my car${car ? ` (${car})` : ''} failed its NCT. Could you give me a price to fix these?`, '',
+    `Hi, my car${car ? ` (${car})` : ''} ${before ? 'has its NCT coming up. Could you give me a price to sort these first' : 'failed its NCT. Could you give me a price to fix these'}?`, '',
     ...lines, ...(codes.length ? [`- Fault code${codes.length > 1 ? 's' : ''}: ${codes.join(', ')}`] : []), '',
     ...(danger ? ['It was marked dangerous, so I can’t drive it to you. Can you collect it, or come to it?', ''] : []),
     'Could you tell me:',

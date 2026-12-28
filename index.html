@@ -199,6 +199,7 @@
     <div><input type="file" id="photo" accept="image/*"><label for="photo" class="btn main wide">Photo of your NCT report</label></div>
     <button id="example">See an example</button>
   </div>
+  <button type="button" id="prep" class="wide prep">NCT coming up? Get the car ready</button>
   <p class="small soft gap">Works on phones, tablets and laptops. Your photo is read on this device. It isn’t uploaded or saved. The first photo downloads about 7 MB.<span class="wideonly"> You can also drop a photo onto the page, or paste one.</span></p>
   <div id="busy" class="notice" hidden><p id="busyText" role="status"></p><progress id="bar" max="1" value="0" aria-label="Reading the photo"></progress></div>
   <div id="msg" class="notice warn" role="status" hidden></div>
@@ -230,10 +231,10 @@
   <div id="codes"></div>
   </div><div class="side">
 
-  <h2>Your retest</h2>
+  <div id="retest"><h2>Your retest</h2>
   <div class="field"><label class="lab" for="date">Date of your test</label><input type="date" id="date"></div>
   <div id="due" class="notice"></div>
-  <button id="cal" hidden>Add the dates to my calendar</button>
+  <button id="cal" hidden>Add the dates to my calendar</button></div>
 
   <h2>Message for garages</h2>
   <p>Send the same message to two or three garages, so you can compare prices for the same work.</p>
