@@ -204,9 +204,9 @@ function helper(due) {
     b.onclick = () => { asked = k; chatting = false; goTo(); $('found').hidden = true; helper(due); document.querySelector(`[data-ask="${k}"]`)?.focus({ preventScroll: true }); $('helper').scrollIntoView({ block: 'nearest', behavior: 'smooth' }); };
     return b;
   }));
-  const p = el('button', '', 'What do common repairs cost?'); p.onclick = showPrices; $('asks').append(p);
 }
 // The whole price list in one go
+$('costs').onclick = showPrices;
 function showPrices() {
   const src = el('a', '', 'See the source'); src.href = SOURCE; src.target = '_blank'; src.rel = 'noopener noreferrer';
   chatting = true; asked = ''; goTo(); document.querySelectorAll('[data-ask]').forEach(b => b.setAttribute('aria-pressed', 'false'));
