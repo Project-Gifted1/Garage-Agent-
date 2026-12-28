@@ -189,9 +189,9 @@ button:disabled{opacity:.75}
 .view{visibility:hidden;opacity:0;transition:opacity .35s,visibility 0s .35s}
 .at-back .v-back,.at-inside .v-inside,.at-wheel .v-wheel,.at-under .v-under{visibility:visible;opacity:1;transition:opacity .35s}
 .w-car{transition:opacity .3s}.at-back .w-car,.at-under .w-car,.at-wheel .w-car,.at-inside .w-car{opacity:0;visibility:hidden}
-.k-plate,.k-glass{stroke-width:5}
-.on-stop .k-stop,.on-tail .k-tail,.on-rev .k-rev,.on-backplate .k-backplate,.on-backglass .k-backglass,.on-boot .k-boot,.on-bumper .k-bumper,.on-plate .k-plate,.on-glass .k-glass,.on-lights .k-lights,.on-body .k-body,.on-engine .k-engine,.on-vents .k-vents,.on-dials .k-dials,.on-screen .k-screen,.on-clocks .k-clocks,.on-wheel .k-wheel,.on-pedals .k-pedals,.on-lever .k-lever,.on-window .k-window,.on-roof .k-roof,.on-seat .k-seat,.on-tyre .k-tyre,.on-brake .k-brake,.on-spring .k-spring,.on-exhaust .k-exhaust,.on-arms .k-arms,.on-floor .k-floor,.on-sump .k-sump{opacity:1;animation:spot 1.200s ease-in-out infinite}
-.view .spot,.m-seat .spot{fill:#ffd21f2b}
+.k-plate,.k-glass,.k-wipers,.k-mirrors{stroke-width:5}
+.on-stop .k-stop,.on-tail .k-tail,.on-rev .k-rev,.on-backplate .k-backplate,.on-backglass .k-backglass,.on-boot .k-boot,.on-bumper .k-bumper,.on-plate .k-plate,.on-glass .k-glass,.on-wipers .k-wipers,.on-mirrors .k-mirrors,.on-lights .k-lights,.on-body .k-body,.on-engine .k-engine,.on-vents .k-vents,.on-dials .k-dials,.on-screen .k-screen,.on-clocks .k-clocks,.on-wheel .k-wheel,.on-pedals .k-pedals,.on-lever .k-lever,.on-window .k-window,.on-roof .k-roof,.on-seat .k-seat,.on-belt .k-belt,.on-tyre .k-tyre,.on-brake .k-brake,.on-spring .k-spring,.on-exhaust .k-exhaust,.on-arms .k-arms,.on-floor .k-floor,.on-sump .k-sump{opacity:1;animation:spot 1.200s ease-in-out infinite}
+.view .spot,.m-seat .spot,.m-belt .spot{fill:#ffd21f2b}
 .on-stop .l-stop,.on-bumper .l-fog{fill:#ff4d3d}.on-rev .l-rev,.on-backplate .l-plate{fill:#fff}.on-tail .l-turn{fill:#ffc13d}
 .hub{opacity:0;transition:opacity .3s}.on-brake .hub,.on-spring .hub{opacity:1}
 .tyre-on{transition:opacity .4s}.on-brake .tyre-on,.on-spring .tyre-on{opacity:0}
@@ -202,8 +202,8 @@ button:disabled{opacity:.75}
 .torch{fill:#fff3a8;opacity:0}.searching .torch{opacity:.5;animation:sweep 2.400s ease-in-out infinite}
 @keyframes sweep{0%,100%{transform:translate(-60px,6px)}30%{transform:translate(50px,-10px)}60%{transform:translate(70px,14px)}}
 .at-front.searching .torch{opacity:0}.scene:not(.at-front) .beam{opacity:0!important}
-.m-seat,.m-torch{display:none}
-.at-inside .m-seat{display:block}.at-inside .m-leg,.at-inside .mech>ellipse{display:none}
+.m-seat,.m-belt,.m-torch{display:none}
+.at-inside .m-seat,.at-inside .m-belt{display:block}.at-inside .m-leg,.at-inside .mech>ellipse{display:none}
 .at-under .m-torch{display:block}.at-under .m-tool{display:none}.at-under .m-head{transform:rotate(-7deg)}.at-under .m-eyes{animation:none;transform:translate(3px,-4px)}
 .mech{transform-origin:0 100%;transition:transform .45s,margin .3s}
 .at-under .mech,.at-under .mech.checking{transform:translateX(26px) scale(.66)}
@@ -231,3 +231,16 @@ a.btn{text-decoration:none}.hit.near a.btn{margin-top:0}
 .tick label{display:flex;gap:12px;align-items:center;min-height:44px;cursor:pointer}.tick input{width:24px;height:24px;flex:none;margin:0;accent-color:var(--ink)}
 .hit .tick button{margin:0;font-size:.95rem;padding:6px 10px}
 @media print{#prep{display:none}}
+/* The bonnet is only up when he's talking about the engine, or saying hello. For everything else at the front it's down, so nothing is hidden */
+.shut,.open{transition:opacity .3s}.shut{opacity:0}
+.scene:is(.on-glass,.on-wipers,.on-mirrors,.on-lights,.on-plate,.on-body):not(.on-engine) .shut{opacity:1}
+.scene:is(.on-glass,.on-wipers,.on-mirrors,.on-lights,.on-plate,.on-body):not(.on-engine) .open{opacity:0}
+.wipers path{transform-box:fill-box;transform-origin:100% 100%}.on-wipers .wipers path{animation:wipe 1.600s ease-in-out infinite}@keyframes wipe{50%{transform:rotate(62deg)}}
+@media(prefers-reduced-motion:reduce){.shut,.open{transition:none}.on-wipers .wipers path{animation:none}}
+/* Move the drawing a little when a part would sit off the edge, under his speech bubble or behind his spanner */
+.v-inside .focal{transition:transform .35s}
+@media(max-width:1099px){.on-window .v-inside .focal{transform:translate(-132px,0)}.on-roof .v-inside .focal{transform:translate(0,26px)}.on-mirrors .w-car{transform:translate(-25px,-28px) scale(1.12)}}
+@media(max-width:350px){.on-wheel .v-inside .focal,.on-pedals .v-inside .focal{transform:translate(-22px,0)}}
+@media(min-width:1100px){.on-roof .v-inside .focal{transform:translate(466px,46px)}}
+@media(prefers-reduced-motion:reduce){.v-inside .focal{transition:none}}
+.on-belt .m-belt>path:nth-child(2){stroke:#fff}.on-belt .m-belt>path:nth-child(1){stroke:#bf1f26;stroke-width:15}

@@ -25,3 +25,10 @@ test('a list made before the test never says the car failed', () => {
   assert.match(m, /has its NCT coming up/); assert.doesNotMatch(m, /failed/); assert.match(garageMessage({ faults }), /failed its NCT/);
   assert.match(greet({ faults, before: true }), /before your NCT/); assert.match(greet({ faults }), /to look at/);
 });
+test('he can show every part: a real highlight for each, and the bonnet only up for the engine', async () => {
+  const { placeOf } = await import('../places.js'), { ITEMS } = await import('../data/items.js'), { INSIDE } = await import('../data/inside.js');
+  const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  for (const { id } of [...ITEMS, ...INSIDE]) { const [, spot] = placeOf(id); assert.ok(html.includes(`k-${spot}"`), `${id} ${spot}`); assert.ok(css.includes(`.on-${spot} .k-${spot}`), `${id} ${spot}`); }
+  for (const [id, spot] of [['3.2', 'glass'], ['3.3', 'mirrors'], ['3.4', 'wipers'], ['3.5', 'wipers'], ['7.1.2', 'belt'], ['1.8', 'engine']]) assert.equal(placeOf(id)[1], spot, id);
+  for (const spot of ['glass', 'wipers', 'mirrors', 'lights', 'plate', 'body']) assert.match(css, new RegExp(`:is\\([^)]*\\.on-${spot}[^)]*\\):not\\(\\.on-engine\\) \\.shut\\{opacity:1\\}`), spot);
+});

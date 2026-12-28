@@ -16,7 +16,7 @@ test('every fault and topic leads to a spot that is drawn and can light up', () 
   }
 });
 test('he goes to the right place', () => {
-  for (const [id, want] of [['aircon', 'inside vents'], ['1.1.13', 'wheel brake'], ['5.2.3', 'wheel tyre'], ['6.1.2', 'under exhaust'], ['8.4.1', 'under sump'], ['7.1.2', 'inside seat'], ['4.1.1', 'front lights'], ['8.2.1', 'front engine'], ['2.1.3', 'under arms'], ['1.4.2', 'inside lever'], ['5.3.1', 'wheel spring'], ['0.1', 'front plate']]) assert.equal(placeOf(id).join(' '), want, id);
+  for (const [id, want] of [['aircon', 'inside vents'], ['1.1.13', 'wheel brake'], ['5.2.3', 'wheel tyre'], ['6.1.2', 'under exhaust'], ['8.4.1', 'under sump'], ['7.1.2', 'inside belt'], ['6.2.5', 'inside seat'], ['4.1.1', 'front lights'], ['8.2.1', 'front engine'], ['2.1.3', 'under arms'], ['1.4.2', 'inside lever'], ['5.3.1', 'wheel spring'], ['0.1', 'front plate']]) assert.equal(placeOf(id).join(' '), want, id);
   for (const [q, want] of [['my exhaust is blowing', 'under'], ['oil leak on the drive', 'under'], ['it grinds when I brake', 'wheel'], ['headlight is out', 'front'], ['seat belt is stuck', 'inside'], ['steering wheel shakes', 'inside'], ['windscreen is cracked', 'front']]) assert.equal(placeOfWords(q, searchInside(q)).view, want, q);
   assert.deepEqual(placesOf(['1.1.13', '5.2.3', '6.1.2']), { view: 'wheel', spots: ['brake', 'tyre'] }); assert.equal(placesOf([]), null);
   for (const v of ['front', 'back', 'inside', 'wheel', 'under']) for (const n of [0, 1, 2]) assert.ok(allowed(lineFor(v, n)));
